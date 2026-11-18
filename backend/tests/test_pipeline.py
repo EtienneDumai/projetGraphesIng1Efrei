@@ -1,4 +1,4 @@
-"""Pipeline GTFS sur le mini-réseau : filtrage métro, regroupement en stations, durées, branches."""
+# tests du pretraitement GTFS sur le petit reseau de test
 
 import json
 
@@ -12,7 +12,7 @@ def edge(net, u, v, line):
 def test_only_metro_lines_are_kept(mini_net):
     assert set(mini_net.lines) == {"IDFM:M1", "IDFM:M2"}
     assert "b:A" not in mini_net.platforms and "b:F" not in mini_net.platforms
-    # le bus Alpha -> Phi ne doit pas créer d'arête
+    # le bus Alpha -> Phi ne doit pas creer d'arete
     assert edge(mini_net, "A", "F", "IDFM:BUS") is None
 
 
@@ -53,7 +53,7 @@ def test_monitoring_refs(mini_net):
 def test_wheelchair_flags(mini_net):
     assert mini_net.stations["P:A"]["wheelchair"] == 1
     assert mini_net.stations["P:D2"]["wheelchair"] == 2
-    # station sans info : accessible seulement si tous les quais le sont (q:B2 ne l'est pas)
+    # Beta ne dit rien, et un de ses quais n'est pas accessible
     assert mini_net.stations["P:B"]["wheelchair"] == 2
 
 

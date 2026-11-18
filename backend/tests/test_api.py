@@ -1,4 +1,4 @@
-"""Contrat d'API sur le mini-réseau (FastAPI TestClient)."""
+# tests des endpoints sur le petit reseau de test
 
 import pytest
 from fastapi.testclient import TestClient

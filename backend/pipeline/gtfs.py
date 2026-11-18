@@ -1,31 +1,21 @@
-"""Lecture des fichiers GTFS, en flux (stop_times.txt fait ~675 Mo)."""
-
-from __future__ import annotations
-
 import csv
-from pathlib import Path
-from typing import Iterator
+import os
 
 
-def iter_rows(gtfs_dir: Path, name: str, required: bool = True) -> Iterator[dict[str, str]]:
-    """Itère sur les lignes d'un fichier GTFS sous forme de dict, sans tout charger en mémoire."""
-    path = Path(gtfs_dir) / name
-    if not path.exists():
+def read_csv(folder, name, required=True):
+    # generateur : stop_times.txt fait 675 Mo, pas question de tout charger d'un coup
+    path = os.path.join(folder, name)
+    if not os.path.exists(path):
         if required:
-            raise FileNotFoundError(f"Fichier GTFS manquant : {path}")
+            raise FileNotFoundError("fichier GTFS manquant : " + path)
         return
-    # utf-8-sig : certains exports IDFM commencent par un BOM.
-    with open(path, newline="", encoding="utf-8-sig") as fh:
-        yield from csv.DictReader(fh)
+    # utf-8-sig pour virer le BOM qu'il y a au debut de certains fichiers
+    with open(path, encoding="utf-8-sig", newline="") as f:
+        for row in csv.DictReader(f):
+            yield row
 
 
-def parse_time(value: str) -> int:
-    """'25:06:00' -> 90360. Les horaires GTFS peuvent dépasser 24:00:00 (service de nuit)."""
-    h, m, s = value.strip().split(":")
+def time_to_seconds(text):
+    # attention les horaires peuvent depasser 24h, ex 25:06:00 = 1h06 du matin le lendemain
+    h, m, s = text.strip().split(":")
     return int(h) * 3600 + int(m) * 60 + int(s)
-
-
-def format_time(seconds: int) -> str:
-    h, rem = divmod(int(seconds), 3600)
-    m, s = divmod(rem, 60)
-    return f"{h:02d}:{m:02d}:{s:02d}"

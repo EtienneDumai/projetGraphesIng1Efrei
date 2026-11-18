@@ -1,18 +1,11 @@
-"""Contrôles sur les vraies données (ignorés si backend/data/ n'a pas été généré).
-
-Le test le plus important compare notre Dijkstra dépendant du temps à un algorithme écrit
-indépendamment (Connection Scan Algorithm) sur des requêtes aléatoires : ils doivent trouver
-exactement la même heure d'arrivée.
-"""
+# tests sur les vraies donnees de data/
+# le dernier compare notre Dijkstra avec un autre algo (Connection Scan) sur des trajets au hasard
 
 import random
-from datetime import date
 
 import pytest
 
 from metro.route_timed import earliest_arrival
-
-DAY = date.fromisoformat  # alias lisible
 
 
 def test_sixteen_metro_lines(real_net):
@@ -21,7 +14,7 @@ def test_sixteen_metro_lines(real_net):
 
 
 def test_every_station_has_an_edge(real_net):
-    """Parade du risque « branchements mal gérés » : aucune station orpheline."""
+    # aucune station sans arete (risque des branches 7 et 13 dans le cahier des charges)
     touched = {e["from"] for e in real_net.edges} | {e["to"] for e in real_net.edges}
     orphans = [real_net.stations[s]["name"] for s in real_net.stations if s not in touched]
     assert orphans == []
@@ -44,7 +37,7 @@ def test_durations_are_plausible(real_net):
 
 
 def connection_scan(net, day, sources, t0, targets):
-    """Référence indépendante : parcours des connexions triées par heure de départ."""
+    # autre algo pour verifier : on parcourt tous les trains tries par heure de depart
     conns = sorted((es.deps[i], es.arrs[i], es.u, es.v, es.trips[i])
                    for edges in day.out_edges.values() for es in edges for i in range(len(es.deps)))
     INF = float("inf")

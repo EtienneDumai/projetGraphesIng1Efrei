@@ -1,4 +1,4 @@
-"""Temps réel PRIM : parsing SIRI Lite, cache, quota et repli sur l'horaire théorique (sans réseau)."""
+# tests du temps reel avec une fausse API PRIM (pas besoin d'internet)
 
 import urllib.error
 from datetime import datetime
@@ -34,12 +34,13 @@ def service(net, fetch, key="secret", quota=100):
 
 
 def test_realtime_parsed_and_filtered_to_metro(mini_net):
-    fake = FakePrim(siri(("M2", "Phi", "2024-03-04T07:03:00Z"),          # 08:03 Paris
+    fake = FakePrim(siri(("M2", "Phi", "2024-03-04T07:03:00Z"),  # 08:03 Paris
                          ("M2", "Phi", "2024-03-04T07:13:00Z"),
-                         ("BUS", "Phi", "2024-03-04T07:01:00Z")))       # bus : ignoré
+                         ("BUS", "Phi", "2024-03-04T07:01:00Z")))  # bus, doit etre ignore
     r = service(mini_net, fake).next_departures("Bêta")
     assert r["source"] == "realtime"
-    assert fake.calls == [("STIF:StopArea:SP:900:", "secret")]          # une requête par zone d'arrêt
+    # un seul appel pour toute la zone d'arret
+    assert fake.calls == [("STIF:StopArea:SP:900:", "secret")]
     [group] = r["departures"]
     assert group["line"]["name"] == "2" and group["direction"] == "Phi"
     assert [n["minutes"] for n in group["next"]] == [3, 13]
@@ -75,7 +76,7 @@ def test_daily_quota(mini_net):
     fake = FakePrim(siri(("M1", "Delta Nord", "2024-03-04T07:10:00Z")))
     svc = service(mini_net, fake, quota=1)
     assert svc.next_departures("Alpha")["source"] == "realtime"
-    svc._cache.clear()
+    svc.cache.clear()
     r = svc.next_departures("Alpha")
     assert r["source"] == "theoretical" and "Quota" in r["message"]
     assert len(fake.calls) == 1

@@ -1,23 +1,15 @@
-"""Horaires théoriques du métro (V3) : calendrier des services et départs par arête pour un jour.
-
-Convention de temps : tout est en secondes depuis minuit du jour de service demandé.
-Un trip du jour précédent noté 25:06:00 dans le GTFS passe donc à 25:06 - 24:00 = 01:06 (3960 s).
-"""
-
-from __future__ import annotations
-
+# Horaires du metro pour la V3.
+# Toutes les heures sont en secondes depuis minuit du jour demande. Un train de la veille
+# note 25:06:00 dans le GTFS devient 25:06 - 24:00 = 01:06 = 3960 s.
 import gzip
 import json
 from datetime import date, timedelta
-from pathlib import Path
 
-DAY = 86_400
+UN_JOUR = 86400
 
 
-# --- recherche dichotomique codée à la main -------------------------------------------------
-
-def lower_bound(values: list[int], x: int) -> int:
-    """Premier indice i tel que values[i] >= x (len(values) si aucun)."""
+def lower_bound(values, x):
+    # dichotomie : premier i tel que values[i] >= x (meme chose que bisect_left)
     lo, hi = 0, len(values)
     while lo < hi:
         mid = (lo + hi) // 2
@@ -28,8 +20,8 @@ def lower_bound(values: list[int], x: int) -> int:
     return lo
 
 
-def upper_bound(values: list[int], x: int) -> int:
-    """Premier indice i tel que values[i] > x (len(values) si aucun)."""
+def upper_bound(values, x):
+    # pareil mais avec > (bisect_right)
     lo, hi = 0, len(values)
     while lo < hi:
         mid = (lo + hi) // 2
@@ -40,165 +32,164 @@ def upper_bound(values: list[int], x: int) -> int:
     return lo
 
 
-def encode_trip(trip_idx: int, day_offset: int) -> int:
-    return trip_idx * 4 + (day_offset + 1)
-
-
-def decode_trip(ref: int) -> tuple[int, int]:
-    trip_idx, off = divmod(ref, 4)
-    return trip_idx, off - 1
+def parse_date(s):
+    return date(int(s[:4]), int(s[4:6]), int(s[6:8]))
 
 
 class EdgeSchedule:
-    """Liste D(u, v) des passages d'un quai u au quai suivant v pour un jour donné.
+    # tous les passages d'un quai u vers le quai suivant v sur une journee
 
-    Deux index pour répondre en O(log n) :
-      * trié par départ + minimum suffixe des arrivées  -> « je suis en u à t, quand puis-je être en v ? »
-      * trié par arrivée + maximum préfixe des départs  -> « je dois être en v avant T, quand partir de u ? »
-    Les deux restent exacts même si deux trains se doublaient (pas d'hypothèse FIFO).
-    """
+    def __init__(self, u, v, passages):
+        self.u = u
+        self.v = v
+        passages.sort()
+        self.deps = [p[0] for p in passages]
+        self.arrs = [p[1] for p in passages]
+        self.trips = [p[2] for p in passages]
+        n = len(passages)
 
-    __slots__ = ("u", "v", "deps", "arrs", "trips", "best_arr", "best_idx",
-                 "arr_sorted", "arr_order", "best_dep", "best_dep_idx")
-
-    def __init__(self, u: str, v: str, entries: list[tuple[int, int, int]]):
-        self.u, self.v = u, v
-        entries.sort()
-        self.deps = [e[0] for e in entries]
-        self.arrs = [e[1] for e in entries]
-        self.trips = [e[2] for e in entries]
-        n = len(entries)
-        self.best_arr = [0] * n
+        # best_idx[i] = le passage qui arrive le plus tot parmi ceux qui partent apres deps[i].
+        # En theorie c'est toujours i puisque deux metros ne se doublent pas, mais je prefere
+        # ne pas compter dessus
         self.best_idx = [0] * n
-        best, idx = None, -1
+        best = None
         for i in range(n - 1, -1, -1):
-            if best is None or self.arrs[i] < best:
-                best, idx = self.arrs[i], i
-            self.best_arr[i], self.best_idx[i] = best, idx
+            if best is None or self.arrs[i] < self.arrs[best]:
+                best = i
+            self.best_idx[i] = best
+
+        # pour "arriver avant" : les passages tries par heure d'arrivee
         order = sorted(range(n), key=lambda i: (self.arrs[i], -self.deps[i]))
-        self.arr_order = order
         self.arr_sorted = [self.arrs[i] for i in order]
-        self.best_dep = [0] * n
-        self.best_dep_idx = [0] * n
-        best, idx = None, -1
+        # latest_idx[k] = le passage qui part le plus tard parmi les k+1 premieres arrivees
+        self.latest_idx = [0] * n
+        best = None
         for k, i in enumerate(order):
-            if best is None or self.deps[i] > best:
-                best, idx = self.deps[i], i
-            self.best_dep[k], self.best_dep_idx[k] = best, idx
+            if best is None or self.deps[i] > self.deps[best]:
+                best = i
+            self.latest_idx[k] = best
 
-    def next_departure(self, t: int) -> int | None:
-        """Indice du passage qui fait arriver le plus tôt en v en partant de u à t ou après."""
+    def next_departure(self, t):
+        """Je suis en u a l'heure t : quel passage me fait arriver le plus tot en v ?"""
         i = lower_bound(self.deps, t)
-        return self.best_idx[i] if i < len(self.deps) else None
+        if i == len(self.deps):
+            return None
+        return self.best_idx[i]
 
-    def last_departure(self, deadline: int) -> int | None:
-        """Indice du passage qui part le plus tard de u en arrivant en v au plus tard à deadline."""
+    def last_departure(self, deadline):
+        """Je dois etre en v avant deadline : quel passage part le plus tard de u ?"""
         k = upper_bound(self.arr_sorted, deadline) - 1
-        return self.best_dep_idx[k] if k >= 0 else None
+        if k < 0:
+            return None
+        return self.latest_idx[k]
 
 
 class DaySchedule:
-    """Graphe horaire d'un jour : quais reliés par des EdgeSchedule (trajets) ; les correspondances
-    à pied sont portées par le réseau (MetroNetwork.transfers_out / transfers_in)."""
+    # le graphe horaire d'une journee
 
-    def __init__(self, tt: "Timetable", day: date):
+    def __init__(self, timetable, day):
         self.day = day
-        entries: dict[tuple[str, str], list[tuple[int, int, int]]] = {}
-        for offset, d in ((-1, day - timedelta(days=1)), (0, day)):
-            active = tt.active_services(d)
-            for trip_idx, (p_idx, prof_idx, s_idx, t0) in enumerate(tt.trips):
-                if s_idx not in active:
+        passages = {}
+        # trips du jour + trips de la veille qui roulent encore apres minuit
+        # (sinon une recherche a 0h20 ne verrait pas le metro de 0h30, qui est note 24:30 la veille)
+        for offset, d in [(-1, day - timedelta(days=1)), (0, day)]:
+            active = timetable.active_services(d)
+            for trip_idx, (pattern_idx, profile_idx, service_idx, start) in enumerate(timetable.trips):
+                if service_idx not in active:
                     continue
-                stops = tt.patterns[p_idx]["stops"]
-                prof = tt.profiles[prof_idx]
-                base = t0 + offset * DAY
-                ref = encode_trip(trip_idx, offset)
+                stops = timetable.patterns[pattern_idx]["stops"]
+                profile = timetable.profiles[profile_idx]
+                base = start + offset * UN_JOUR
                 for i in range(len(stops) - 1):
-                    dep = base + prof[2 * i + 1]
-                    if dep < 0:                       # trip de la veille déjà passé à minuit
-                        continue
-                    arr = base + prof[2 * i + 2]
-                    entries.setdefault((stops[i], stops[i + 1]), []).append((dep, arr, ref))
-        self.out_edges: dict[str, list[EdgeSchedule]] = {}
-        self.in_edges: dict[str, list[EdgeSchedule]] = {}
-        for (u, v), ent in entries.items():
-            es = EdgeSchedule(u, v, ent)
-            self.out_edges.setdefault(u, []).append(es)
-            self.in_edges.setdefault(v, []).append(es)
-        self.n_departures = sum(len(e) for e in entries.values())
+                    dep = base + profile[2 * i + 1]
+                    if dep < 0:
+                        continue  # trip de la veille deja passe avant minuit
+                    arr = base + profile[2 * i + 2]
+                    key = (stops[i], stops[i + 1])
+                    if key not in passages:
+                        passages[key] = []
+                    passages[key].append((dep, arr, (trip_idx, offset)))
 
-    def first_departure_from(self, quays: list[str], after: int = 0) -> int | None:
+        self.out_edges = {}
+        self.in_edges = {}
+        for (u, v), p in passages.items():
+            edge = EdgeSchedule(u, v, p)
+            self.out_edges.setdefault(u, []).append(edge)
+            self.in_edges.setdefault(v, []).append(edge)
+
+    def first_departure_from(self, quays, after=0):
         best = None
         for q in quays:
-            for es in self.out_edges.get(q, []):
-                i = lower_bound(es.deps, after)
-                if i < len(es.deps) and (best is None or es.deps[i] < best):
-                    best = es.deps[i]
+            for edge in self.out_edges.get(q, []):
+                i = lower_bound(edge.deps, after)
+                if i < len(edge.deps) and (best is None or edge.deps[i] < best):
+                    best = edge.deps[i]
         return best
 
 
 class Timetable:
-    def __init__(self, path: Path):
-        with gzip.open(path, "rt", encoding="utf-8") as fh:
-            raw = json.load(fh)
-        self.services: list[str] = raw["services"]
-        self.patterns: list[dict] = raw["patterns"]
-        self.profiles: list[list[int]] = raw["profiles"]
-        self.trips: list[list[int]] = raw["trips"]
-        self._calendar = []
-        for sid in self.services:
-            c = raw["calendar"][sid]
-            self._calendar.append({
-                "days": c["days"],
-                "start": _parse_date(c["start"]) if c["start"] else None,
-                "end": _parse_date(c["end"]) if c["end"] else None,
-                "added": {_parse_date(d) for d in c["added"]},
-                "removed": {_parse_date(d) for d in c["removed"]},
-            })
-        dates = [d for c in self._calendar for d in (c["start"], c["end"], *c["added"]) if d]
-        self.feed_start: date = min(dates)
-        self.feed_end: date = max(dates)
-        self._cache: dict[date, DaySchedule] = {}
+    def __init__(self, path):
+        with gzip.open(path, "rt", encoding="utf-8") as f:
+            data = json.load(f)
+        self.services = data["services"]
+        self.patterns = data["patterns"]
+        self.profiles = data["profiles"]
+        self.trips = data["trips"]
 
-    def active_services(self, d: date) -> set[int]:
+        self.calendar = []
+        for sid in self.services:
+            c = data["calendar"][sid]
+            self.calendar.append({
+                "days": c["days"],
+                "start": parse_date(c["start"]) if c["start"] else None,
+                "end": parse_date(c["end"]) if c["end"] else None,
+                "added": set(parse_date(d) for d in c["added"]),
+                "removed": set(parse_date(d) for d in c["removed"]),
+            })
+
+        dates = []
+        for c in self.calendar:
+            dates += [d for d in [c["start"], c["end"]] + list(c["added"]) if d]
+        self.feed_start = min(dates)
+        self.feed_end = max(dates)
+        self.cache = {}
+
+    def active_services(self, d):
         active = set()
-        for i, c in enumerate(self._calendar):
+        for i, c in enumerate(self.calendar):
             if d in c["removed"]:
                 continue
-            if d in c["added"] or (c["start"] and c["start"] <= d <= c["end"] and c["days"][d.weekday()]):
+            if d in c["added"]:
+                active.add(i)
+            elif c["start"] and c["start"] <= d <= c["end"] and c["days"][d.weekday()]:
                 active.add(i)
         return active
 
-    def resolve_date(self, d: date) -> tuple[date, str | None]:
-        """Jour de service à utiliser pour la date demandée.
-
-        Le GTFS ne couvre que [feed_start, feed_end]. Hors de cette période, on prend le même jour de
-        la semaine dans la période couverte et on le signale (warning) au lieu de renvoyer « aucun trajet ».
-        """
+    def resolve_date(self, d):
+        # Le GTFS ne couvre qu'un mois. Si on demande une date en dehors (ex: le GTFS 2024
+        # du prof interroge en 2026), on prend le meme jour de la semaine dans la periode
+        # couverte plutot que de repondre "aucun trajet", et on le dit dans les warnings
         if self.feed_start <= d <= self.feed_end:
             return d, None
-        for k in range(1, 8):  # à partir de feed_start + 1 pour que la veille (trips après minuit) existe
-            cand = self.feed_start + timedelta(days=k)
-            if cand.weekday() == d.weekday() and cand <= self.feed_end:
-                return cand, (f"La date demandée ({d.isoformat()}) est hors de la période couverte par le GTFS "
-                              f"({self.feed_start.isoformat()} – {self.feed_end.isoformat()}) : horaires du "
-                              f"{cand.isoformat()} (même jour de la semaine) utilisés.")
-        return d, "Date hors de la période couverte par le GTFS."
+        # on commence a feed_start + 1 pour avoir aussi la veille (trips apres minuit)
+        for k in range(1, 8):
+            other = self.feed_start + timedelta(days=k)
+            if other.weekday() == d.weekday() and other <= self.feed_end:
+                warning = ("La date demandée (%s) est hors de la période du GTFS (%s au %s) : "
+                           "on utilise les horaires du %s (même jour de la semaine)."
+                           % (d, self.feed_start, self.feed_end, other))
+                return other, warning
+        return d, "Date hors de la période du GTFS."
 
-    def day(self, d: date) -> DaySchedule:
-        if d not in self._cache:
-            if len(self._cache) >= 4:
-                self._cache.pop(next(iter(self._cache)))
-            self._cache[d] = DaySchedule(self, d)
-        return self._cache[d]
+    def day(self, d):
+        # construire une journee prend 0.1 s, on garde les 4 dernieres en cache
+        if d not in self.cache:
+            if len(self.cache) >= 4:
+                del self.cache[next(iter(self.cache))]
+            self.cache[d] = DaySchedule(self, d)
+        return self.cache[d]
 
-    def trip_info(self, ref: int) -> dict:
-        trip_idx, offset = decode_trip(ref)
-        p_idx = self.trips[trip_idx][0]
-        pat = self.patterns[p_idx]
-        return {"trip": trip_idx, "offset": offset, "route": pat["route"], "headsign": pat["headsign"],
-                "direction": pat["direction"]}
-
-
-def _parse_date(s: str) -> date:
-    return date(int(s[:4]), int(s[4:6]), int(s[6:8]))
+    def trip_info(self, ref):
+        trip_idx, offset = ref
+        pattern = self.patterns[self.trips[trip_idx][0]]
+        return {"route": pattern["route"], "headsign": pattern["headsign"], "direction": pattern["direction"]}

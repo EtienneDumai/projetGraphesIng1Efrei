@@ -1,5 +1,3 @@
-from __future__ import annotations
-
 import sys
 from pathlib import Path
 
@@ -16,25 +14,23 @@ REAL_DATA = BACKEND / "data"
 
 
 @pytest.fixture(scope="session")
-def mini_data(tmp_path_factory) -> Path:
-    """Mini-réseau construit par le vrai pipeline :
-
-        ligne 1 :  Alpha - Bêta - Gamma -< Delta Nord / Delta Sud   (branche façon ligne 7)
-        ligne 2 :  Epsilon - Bêta - Phi                             (correspondance à Bêta, 120 s)
-        bus 91  :  Alpha - Phi                                      (doit être filtré)
-    """
+def mini_data(tmp_path_factory):
+    # petit reseau de test construit avec le vrai pipeline :
+    #   ligne 1 : Alpha - Beta - Gamma puis Delta Nord ou Delta Sud (branche comme la 7)
+    #   ligne 2 : Epsilon - Beta - Phi (correspondance a Beta en 120 s)
+    #   bus 91  : Alpha - Phi (doit etre ignore)
     out = tmp_path_factory.mktemp("mini_data")
-    build(MINI_GTFS, out)
+    build(str(MINI_GTFS), str(out))
     return out
 
 
 @pytest.fixture(scope="session")
-def mini_net(mini_data) -> MetroNetwork:
+def mini_net(mini_data):
     return MetroNetwork(mini_data)
 
 
 @pytest.fixture(scope="session")
-def real_net() -> MetroNetwork:
+def real_net():
     if not (REAL_DATA / "graph.json").exists():
-        pytest.skip("données réelles absentes : lancer pipeline.build_metro d'abord")
+        pytest.skip("pas de donnees reelles dans data/")
     return MetroNetwork(REAL_DATA)

@@ -1,14 +1,13 @@
-"""Dijkstra V2 (statique) et V3 (dépendant du temps) sur le mini-réseau.
-
-Rappel des horaires (semaine) :
-  ligne 1 : T1a Alpha 08:00 Bêta 08:02 Gamma 08:05 Delta Nord 08:08
-            T1b Alpha 08:10 Bêta 08:12 Gamma 08:15 Delta Sud  08:19
-            T1c Alpha 08:20 Bêta 08:22 Gamma 08:25 Delta Nord 08:28
-            T1n Alpha 24:30 ... Delta Nord 24:38 (après minuit)
-  ligne 2 : Epsilon 08:00/08:10/08:20 -> Bêta +3 min -> Phi +6 min
-  correspondance Bêta ligne 1 -> ligne 2 : 120 s
-  lundi 11/03/2024 : service semaine supprimé, service week-end (T1w Alpha 10:00) ajouté
-"""
+# tests des deux Dijkstra sur le petit reseau de test
+#
+# horaires en semaine :
+#   ligne 1 : T1a Alpha 08:00  Beta 08:02  Gamma 08:05  Delta Nord 08:08
+#             T1b Alpha 08:10  Beta 08:12  Gamma 08:15  Delta Sud  08:19
+#             T1c Alpha 08:20  Beta 08:22  Gamma 08:25  Delta Nord 08:28
+#             T1n Alpha 24:30 ... Delta Nord 24:38 (apres minuit)
+#   ligne 2 : Epsilon 08:00 / 08:10 / 08:20, Beta 3 min apres, Phi 6 min apres
+#   correspondance a Beta entre ligne 1 et ligne 2 : 120 s
+#   lundi 11/03/2024 : ferie, seul le trip du week-end roule (T1w Alpha 10:00)
 
 from datetime import datetime, timedelta, timezone
 
@@ -31,8 +30,6 @@ def hm(iso):
     return iso[11:16]
 
 
-# --- structures codées à la main ---------------------------------------------------------------
-
 def test_min_heap_sorts():
     h = MinHeap()
     for x in [5, 1, 4, 1, 9, 2, 6]:
@@ -46,8 +43,6 @@ def test_binary_search():
     assert lower_bound(a, 31) == 4 and upper_bound(a, 5) == 0
 
 
-# --- V2 ---------------------------------------------------------------------------------------
-
 def test_static_route_with_zero_cost_transfer(mini_net):
     r = plan_static(mini_net, "Alpha", "Phi", at(8, 0))
     assert r["duration"] == 130 + 190
@@ -58,7 +53,7 @@ def test_static_route_with_zero_cost_transfer(mini_net):
 
 
 def test_static_graph_is_directed(mini_net):
-    # aucun train ne part de Delta Sud : on ne peut pas en partir
+    # aucun train ne part de Delta Sud donc pas de chemin
     with pytest.raises(RouteError) as exc:
         plan_static(mini_net, "Delta Sud", "Alpha", at(8, 0))
     assert exc.value.code == "no_route"
@@ -69,11 +64,9 @@ def test_static_arrive_by(mini_net):
     assert hm(r["arrival"]) == "09:00" and r["duration"] == 320
 
 
-# --- V3 ---------------------------------------------------------------------------------------
-
 def test_waits_for_next_departure(mini_net):
     r = plan_timed(mini_net, "Alpha", "Delta Nord", at(8, 1))
-    # T1b part à 08:10 mais va à Delta Sud : il faut attendre T1c (08:20)
+    # T1b part a 08:10 mais va a Delta Sud, il faut attendre T1c (08:20)
     assert hm(r["departure"]) == "08:01"
     assert hm(r["arrival"]) == "08:28"
     assert r["steps"][0]["wait"] == 19 * 60
@@ -82,7 +75,7 @@ def test_waits_for_next_departure(mini_net):
 
 def test_transfer_time_is_respected(mini_net):
     r = plan_timed(mini_net, "Alpha", "Phi", at(7, 55))
-    # Bêta 08:02 + 120 s = 08:04 : la correspondance de 08:03 est ratée, on prend celle de 08:13
+    # Beta 08:02 + 120 s = 08:04 donc on rate le 08:03 et on prend celui de 08:13
     assert hm(r["arrival"]) == "08:16"
     transfer = next(s for s in r["steps"] if s["type"] == "transfer")
     assert transfer["walk"] == 120
@@ -107,14 +100,14 @@ def test_after_midnight_trip_belongs_to_previous_service_day(mini_net):
 def test_holiday_uses_calendar_dates(mini_net):
     holiday = datetime(2024, 3, 11)
     r = plan_timed(mini_net, "Alpha", "Delta Nord", at(8, 0, holiday))
-    assert hm(r["arrival"]) == "10:08"                    # seul le trip du week-end circule
+    assert hm(r["arrival"]) == "10:08"  # seul le trip du week-end circule
     assert any("Pas de métro avant 10:00" in w for w in r["warnings"])
 
 
 def test_date_outside_feed_is_mapped_to_same_weekday(mini_net):
     wednesday_2026 = datetime(2026, 11, 18)
     r = plan_timed(mini_net, "Alpha", "Delta Nord", at(8, 1, wednesday_2026))
-    assert r["service_date"] == "2024-03-06"              # un mercredi couvert par le GTFS
+    assert r["service_date"] == "2024-03-06"  # un mercredi couvert par le GTFS
     assert r["warnings"] and r["arrival"].startswith("2026-11-18T08:28")
 
 
@@ -123,12 +116,12 @@ def test_end_of_service_message(mini_net):
         plan_timed(mini_net, "Epsilon", "Phi", at(23, 0))
     assert exc.value.code == "no_service"
     assert "fin de service" in exc.value.message
-    assert "08:00" in exc.value.message                   # premier métro du lendemain
+    assert "08:00" in exc.value.message  # premier metro du lendemain
 
 
 def test_arrive_by_gives_latest_departure(mini_net):
     r = plan_timed(mini_net, "Alpha", "Phi", at(8, 20), mode="arrivee")
-    # arriver avant 08:20 : seule la combinaison T1a (08:00) + T2b (08:16) convient
+    # pour arriver avant 08:20 il faut T1a (08:00) puis T2b (08:16)
     assert hm(r["departure"]) == "08:00" and hm(r["arrival"]) == "08:16"
     r = plan_timed(mini_net, "Alpha", "Phi", at(8, 30), mode="arrivee")
     assert hm(r["departure"]) == "08:10" and hm(r["arrival"]) == "08:26"
@@ -142,13 +135,13 @@ def test_arrive_by_impossible(mini_net):
 
 def test_leaving_later_never_arrives_earlier(mini_net):
     arrivals = [plan_timed(mini_net, "Alpha", "Phi", at(7, 50) + timedelta(minutes=k))["arrival"]
-                for k in range(0, 21)]                     # départs de 07:50 à 08:10
+                for k in range(0, 21)]  # de 07:50 a 08:10
     assert arrivals == sorted(arrivals)
     assert hm(arrivals[0]) == "08:16" and hm(arrivals[-1]) == "08:26"
 
 
 def test_timezone_aware_input_is_converted(mini_net):
-    utc = datetime(2024, 3, 4, 7, 1, tzinfo=timezone.utc)   # = 08:01 à Paris (UTC+1 en mars)
+    utc = datetime(2024, 3, 4, 7, 1, tzinfo=timezone.utc)  # 08:01 a Paris
     r = plan_timed(mini_net, "Alpha", "Delta Nord", utc)
     assert hm(r["departure"]) == "08:01"
 
