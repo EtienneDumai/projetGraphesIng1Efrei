@@ -1,0 +1,12 @@
+route_id,service_id,trip_id,trip_headsign,trip_short_name,direction_id,block_id,shape_id,wheelchair_accessible,bikes_allowed
+IDFM:M1,WEEK,T1a,Delta Nord,,0,,,1,0
+IDFM:M1,WEEK,T1b,Delta Sud,,0,,,1,0
+IDFM:M1,WEEK,T1c,Delta Nord,,0,,,1,0
+IDFM:M1,WEEK,T1r,Alpha,,1,,,1,0
+IDFM:M1,WEEK,T1n,Delta Nord,,0,,,1,0
+IDFM:M1,WEEKEND,T1w,Delta Nord,,0,,,1,0
+IDFM:M2,WEEK,T2a,Phi,,0,,,1,0
+IDFM:M2,WEEK,T2b,Phi,,0,,,1,0
+IDFM:M2,WEEK,T2c,Phi,,0,,,1,0
+IDFM:M2,WEEK,T2r,Epsilon,,1,,,1,0
+IDFM:BUS,WEEK,TB,Phi,,0,,,1,0
