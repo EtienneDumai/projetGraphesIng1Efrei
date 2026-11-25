@@ -96,7 +96,7 @@ class RealtimeService:
                         "fetched_at": fetched_at.isoformat(timespec="seconds"), "message": message,
                         "departures": groups}
             if not message:
-                message = "Aucun passage de métro annoncé en temps réel."
+                message = "Aucun passage annoncé en temps réel."
 
         return {"station": self.net.station_ref(sid), "source": "theoretical",
                 "fetched_at": now.isoformat(timespec="seconds"),

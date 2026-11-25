@@ -11,7 +11,9 @@
       "schematics": {
         "@schematics/angular:component": {
           "type": "component",
-          "addTypeToClassName": false
+          "addTypeToClassName": false,
+          "style": "none",
+          "skipTests": true
         },
         "@schematics/angular:directive": {
           "type": "directive",
@@ -19,7 +21,8 @@
         },
         "@schematics/angular:service": {
           "type": "service",
-          "addTypeToClassName": false
+          "addTypeToClassName": false,
+          "skipTests": true
         },
         "@schematics/angular:guard": {
           "typeSeparator": "."
@@ -53,6 +56,7 @@
               }
             ],
             "styles": [
+              "node_modules/ol/ol.css",
               "src/styles.css"
             ]
           },
@@ -61,13 +65,13 @@
               "budgets": [
                 {
                   "type": "initial",
-                  "maximumWarning": "500kB",
-                  "maximumError": "1MB"
+                  "maximumWarning": "800kB",
+                  "maximumError": "1.5MB"
                 },
                 {
                   "type": "anyComponentStyle",
-                  "maximumWarning": "4kB",
-                  "maximumError": "8kB"
+                  "maximumWarning": "6kB",
+                  "maximumError": "12kB"
                 }
               ],
               "outputHashing": "all"
@@ -90,7 +94,10 @@
               "buildTarget": "frontend:build:development"
             }
           },
-          "defaultConfiguration": "development"
+          "defaultConfiguration": "development",
+          "options": {
+            "proxyConfig": "proxy.conf.json"
+          }
         },
         "test": {
           "builder": "@angular/build:unit-test"

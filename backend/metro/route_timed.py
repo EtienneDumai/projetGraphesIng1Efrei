@@ -15,7 +15,7 @@ from metro.heap import MinHeap
 from metro.itinerary import PARIS, RouteError, build_itinerary, hhmm
 
 
-def earliest_arrival(net, day, sources, t0, targets):
+def earliest_arrival(net, day, sources, t0, targets, trace=None, modes=None):
     # label d'un quai = (heure d'arrivee, nb de trains pris, temps de marche)
     # c'est l'heure qu'on minimise, le reste sert juste en cas d'egalite.
     # renvoie (quai d'arrivee trouve ou None, labels, parents)
@@ -36,11 +36,15 @@ def earliest_arrival(net, day, sources, t0, targets):
         if u in visited:
             continue
         visited.add(u)
+        if trace is not None:
+            trace.append((u, parent[u], t))
         if u in targets:
             return u, label, parent
 
         # prendre un train vers le quai suivant
         for edge in day.out_edges.get(u, []):
+            if modes and edge.mode not in modes:
+                continue
             i = edge.next_departure(t)
             if i is None:
                 continue  # plus de train aujourd'hui
@@ -66,7 +70,7 @@ def earliest_arrival(net, day, sources, t0, targets):
     return None, label, parent
 
 
-def latest_departure(net, day, targets, deadline, sources):
+def latest_departure(net, day, targets, deadline, sources, modes=None):
     # Dijkstra a l'envers depuis l'arrivee. On veut le MAX de l'heure de depart, donc on
     # met -heure dans le tas min (pas envie de coder un tas max juste pour ca)
     latest = {}
@@ -86,6 +90,8 @@ def latest_departure(net, day, targets, deadline, sources):
             return v, t
 
         for edge in day.in_edges.get(v, []):
+            if modes and edge.mode not in modes:
+                continue
             i = edge.last_departure(t)  # dernier train qui arrive en v avant t
             if i is None:
                 continue
@@ -132,7 +138,7 @@ def to_paris(when):
     return when.astimezone(PARIS)
 
 
-def plan_timed(net, origin, destination, when, mode="depart"):
+def plan_timed(net, origin, destination, when, mode="depart", trace=False, modes=None):
     if mode not in ("depart", "arrivee"):
         raise RouteError("bad_mode", "mode doit valoir depart ou arrivee.", 422)
     src = net.resolve_station(origin)
@@ -149,16 +155,25 @@ def plan_timed(net, origin, destination, when, mode="depart"):
     src_quays = net.stations[src]["platforms"]
     dst_quays = net.stations[dst]["platforms"]
     src_name = net.stations[src]["name"]
+    # avec d'autres modes que le metro, on ne parle plus de "metro" dans les messages
+    metro_only = net.modes == ["metro"]
+    plus_de = "Plus de métro" if metro_only else "Plus aucun départ"
+    premier = "Premier métro" if metro_only else "Premier départ"
+    aucun = "aucun métro" if metro_only else "aucun transport"
+    pas_de = "Pas de métro" if metro_only else "Pas de départ"
     dst_name = net.stations[dst]["name"]
 
     if mode == "depart":
         # 1) on cherche la meilleure heure d'arrivee en partant a t_req
-        target, label, _ = earliest_arrival(net, day, src_quays, t_req, set(dst_quays))
+        target, label, _ = earliest_arrival(net, day, src_quays, t_req, set(dst_quays), modes=modes)
+        if target is None and modes:
+            raise RouteError("no_route", "Aucun trajet de %s vers %s avec les modes de transport choisis."
+                             % (src_name, dst_name))
         if target is None:
             first = tt.day(service_day + timedelta(days=1)).first_departure_from(src_quays, after=3 * 3600)
-            msg = "Plus de métro de %s vers %s après %s : fin de service." % (src_name, dst_name, hhmm(t_req))
+            msg = "%s de %s vers %s après %s : fin de service." % (plus_de, src_name, dst_name, hhmm(t_req))
             if first is not None:
-                msg += " Premier métro le lendemain vers %s." % hhmm(first)
+                msg += " %s le lendemain vers %s." % (premier, hhmm(first))
             raise RouteError("no_service", msg)
         deadline = label[target][0]
     else:
@@ -168,20 +183,48 @@ def plan_timed(net, origin, destination, when, mode="depart"):
     # Sans cette etape, une recherche a 4h depuis Chatelet proposait de marcher jusqu'a
     # Hotel de Ville pour y attendre le premier train de la 11... qui passe a Chatelet juste avant.
     # Meme heure d'arrivee donc Dijkstra trouvait ca tres bien.
-    q, t_start = latest_departure(net, day, dst_quays, deadline, set(src_quays))
+    q, t_start = latest_departure(net, day, dst_quays, deadline, set(src_quays), modes=modes)
     if q is None:
-        raise RouteError("no_service", "Impossible d'arriver à %s avant %s : aucun métro ne permet ce trajet."
-                         % (dst_name, hhmm(t_req)))
+        raise RouteError("no_service", "Impossible d'arriver à %s avant %s : %s ne permet ce trajet."
+                         % (dst_name, hhmm(t_req), aucun))
 
     # 3) le vrai trajet : au plus tot en partant a t_start
-    target, label, parent = earliest_arrival(net, day, src_quays, t_start, set(dst_quays))
+    settled = [] if trace else None
+    target, label, parent = earliest_arrival(net, day, src_quays, t_start, set(dst_quays), settled, modes)
     hops = path_to_hops(net, target, label, parent)
 
     t_ready = t_req if mode == "depart" else t_start
     first_dep = [h["dep"] for h in hops if h["kind"] == "ride"][0]
     if mode == "depart" and first_dep - t_req >= 30 * 60:
-        warnings.append("Pas de métro avant %s à %s." % (hhmm(first_dep), src_name))
+        warnings.append("%s avant %s à %s." % (pas_de, hhmm(first_dep), src_name))
 
-    return build_itinerary(net, hops, day=when.date(), t_ready=t_ready, version=3, mode=mode,
-                           requested=when.isoformat(timespec="seconds"), service_date=service_day,
-                           warnings=warnings, from_station=src, to_station=dst)
+    result = build_itinerary(net, hops, day=when.date(), t_ready=t_ready, version=3, mode=mode,
+                             requested=when.isoformat(timespec="seconds"), service_date=service_day,
+                             warnings=warnings, from_station=src, to_station=dst)
+    if trace:
+        result["trace"] = {"algorithm": "Dijkstra V3 : un nœud = un quai, poids = heure d'arrivée",
+                           "nodes": "quai", "settled": trace_to_stations(net, settled, t_start)}
+    return result
+
+
+def trace_to_stations(net, settled, t_start):
+    # le Dijkstra V3 travaille sur les quais ; pour la carte on garde le 1er quai atteint de chaque station
+    tt = net.timetable
+    seen = set()
+    result = []
+    for q, par, t in settled:
+        sid = net.platforms[q]["station"]
+        if sid in seen:
+            continue
+        seen.add(sid)
+        came_from, line = None, None
+        if par and par[0] == "ride":
+            _, edge, i = par
+            came_from = net.platforms[edge.u]["station"]
+            line = tt.trip_info(edge.trips[i])["route"]
+        elif par:
+            came_from = net.platforms[par[1]]["station"]
+        if came_from == sid:
+            came_from = None
+        result.append({"id": sid, "from": came_from, "line": line, "cost": t - t_start})
+    return result

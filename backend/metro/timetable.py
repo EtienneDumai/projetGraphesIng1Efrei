@@ -39,9 +39,10 @@ def parse_date(s):
 class EdgeSchedule:
     # tous les passages d'un quai u vers le quai suivant v sur une journee
 
-    def __init__(self, u, v, passages):
+    def __init__(self, u, v, passages, mode="metro"):
         self.u = u
         self.v = v
+        self.mode = mode  # pour filtrer les modes de transport (metro, rer, tram...)
         passages.sort()
         self.deps = [p[0] for p in passages]
         self.arrs = [p[1] for p in passages]
@@ -98,6 +99,7 @@ class DaySchedule:
                 if service_idx not in active:
                     continue
                 stops = timetable.patterns[pattern_idx]["stops"]
+                mode = timetable.route_mode.get(timetable.patterns[pattern_idx]["route"], "metro")
                 profile = timetable.profiles[profile_idx]
                 base = start + offset * UN_JOUR
                 for i in range(len(stops) - 1):
@@ -105,15 +107,16 @@ class DaySchedule:
                     if dep < 0:
                         continue  # trip de la veille deja passe avant minuit
                     arr = base + profile[2 * i + 2]
-                    key = (stops[i], stops[i + 1])
+                    # une arete par mode : le RER et le Transilien peuvent partager des voies
+                    key = (stops[i], stops[i + 1], mode)
                     if key not in passages:
                         passages[key] = []
                     passages[key].append((dep, arr, (trip_idx, offset)))
 
         self.out_edges = {}
         self.in_edges = {}
-        for (u, v), p in passages.items():
-            edge = EdgeSchedule(u, v, p)
+        for (u, v, mode), p in passages.items():
+            edge = EdgeSchedule(u, v, p, mode)
             self.out_edges.setdefault(u, []).append(edge)
             self.in_edges.setdefault(v, []).append(edge)
 
@@ -153,6 +156,8 @@ class Timetable:
         self.feed_start = min(dates)
         self.feed_end = max(dates)
         self.cache = {}
+        # route_id -> mode, rempli par MetroNetwork (sinon tout est considere comme du metro)
+        self.route_mode = {}
 
     def active_services(self, d):
         active = set()

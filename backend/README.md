@@ -1,6 +1,8 @@
 # Backend (données + algos + API)
 
-## Installation
+API FastAPI du projet : chargement du réseau, Dijkstra V2 et V3, temps réel, et scripts de préparation des données GTFS. Retour au [README principal](../README.md).
+
+## 💻 Installation
 
 ```bash
 cd backend
@@ -23,7 +25,7 @@ Lancer les tests :
 pytest
 ```
 
-## Données
+## 🗂 Données
 
 Les fichiers de `data/` sont déjà générés, donc pas besoin du GTFS pour lancer l'API.
 
@@ -33,6 +35,24 @@ Pour les régénérer, mettre le GTFS dans `data/raw/gtfs/` et les tracés dans 
 python -m pipeline.build_metro --gtfs data/raw/gtfs
 python -m pipeline.build_geometry --traces data/raw/traces-du-reseau-ferre-idf.geojson
 ```
+
+### Autres modes (RER, Transilien, tram...)
+
+Par défaut le script ne garde que le métro (c'est ce que demande le sujet). L'option `--modes` en ajoute d'autres :
+
+```bash
+python -m pipeline.build_metro --gtfs data/raw/gtfs --modes rail --out data/idf
+python -m pipeline.build_geometry --traces data/raw/traces-du-reseau-ferre-idf.geojson --data data/idf
+```
+
+- modes possibles : `metro`, `rer`, `train` (Transilien), `tram`, `navette` (CDG VAL, Orlyval, funiculaire, câble C1), `ter`, `bus`
+- `rail` = métro + RER + train + tram + navettes, `all` = tout (bus compris, beaucoup plus lourd et sans tracés)
+- chaque ligne a un champ `mode` dans `lines.json`
+- `graph.json` contient en plus `walks` : les correspondances à pied entre deux stations différentes (Châtelet ↔ Châtelet - Les Halles). Le Dijkstra V2 s'en sert quand il y a plusieurs modes, sinon le métro et le RER ne seraient pas reliés. Le V3 utilise directement les correspondances entre quais.
+
+`data/idf/` (49 lignes, 969 stations) est généré comme ça. Pour lancer l'API dessus : `METRO_DATA_DIR=data/idf uvicorn app.main:app --reload`. Docker l'utilise par défaut (voir `docker-compose.yml`).
+
+Le GTFS complet se télécharge ici (zip de 128 Mo) : https://eu.ftp.opendatasoft.com/stif/GTFS/IDFM-gtfs.zip
 
 Où trouver les fichiers :
 - GTFS IDFM : lien SharePoint du sujet (version du 02/03/2024) ou https://data.iledefrance-mobilites.fr/explore/dataset/offre-horaires-tc-gtfs-idfm/
@@ -51,14 +71,16 @@ Ce qu'il y a dans `data/` :
 
 Pour Lola : `MetroNetwork().undirected_edges()` renvoie le graphe non orienté pour la connexité et Kruskal.
 
-## API
+## 🔌 API
 
-- `GET /stations` : liste des stations
-- `GET /lines` : les lignes en GeoJSON (MultiLineString + couleur)
+- `GET /stations` : liste des stations. Chaque station a aussi `positions` : `[{line, lon, lat}]`, sa position sur le tracé de chacune de ses lignes (pour que les points de la carte tombent pile sur les lignes)
+- `GET /lines` : les lignes en GeoJSON (MultiLineString + couleur + `mode`)
 - `GET /route?from=...&to=...&depart=2026-11-18T08:30` : itinéraire
   - `from` / `to` : id ou nom de station
   - `arrivee=...` à la place de `depart` pour « arriver avant »
   - `version=2` pour le Dijkstra sans horaires (par défaut c'est la V3)
+  - `modes=metro,rer` pour n'autoriser que certains modes (par défaut tous ceux des données). Les marches entre stations restent toujours permises
+  - `trace=true` pour recevoir aussi `trace` : l'ordre dans lequel Dijkstra fixe les stations, `{algorithm, nodes, settled: [{id, from, line, cost}]}`. Le front s'en sert pour animer l'algorithme. En V3 l'algo travaille sur les quais : on garde le premier quai atteint de chaque station
 - `GET /realtime/{station}` : prochains passages
 - `GET /meta` : période couverte par le GTFS
 - `/connectivity` et `/mst` : à ajouter (Lola)
@@ -79,7 +101,7 @@ Exemple de réponse de `/route` (raccourci) :
   "steps": [
     {
       "type": "ride",
-      "line": {"id": "IDFM:C01371", "name": "1", "color": "#FFBE00", "text_color": "#000000"},
+      "line": {"id": "IDFM:C01371", "name": "1", "mode": "metro", "color": "#FFBE00", "text_color": "#000000"},
       "direction": "La Défense",
       "from": {"...": "..."}, "to": {"...": "..."},
       "departure": "...", "arrival": "...",
@@ -99,8 +121,9 @@ En cas d'erreur l'API renvoie `{"error": "...", "message": "..."}`, avec les cod
 - `same_station`
 - `no_route`
 - `no_service` (plus de métro)
+- `bad_request` (par exemple un mode inconnu dans `modes`)
 
-## Algorithmes
+## 🧠 Algorithmes
 
 La V2 (`metro/route_static.py`) est un Dijkstra classique sur le graphe des stations, sans horaires, avec des correspondances à 0 s.
 
@@ -121,7 +144,7 @@ Ce qui m'a pris du temps dans les données :
 - les dates hors de la période du GTFS : on prend le même jour de la semaine dans la période couverte, et on le signale dans `warnings` ;
 - les branches des lignes 7 et 13 : elles sont vérifiées par un test (Maison Blanche et La Fourche).
 
-## Temps réel
+## ⏱ Temps réel
 
 Il faut un compte sur https://prim.iledefrance-mobilites.fr. Copier `.env.example` en `.env` et mettre le jeton dans `PRIM_API_KEY`.
 
