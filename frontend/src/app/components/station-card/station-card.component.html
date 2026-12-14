@@ -1,0 +1,53 @@
+@if (station(); as s) {
+  <article class="animate-rise rounded-[14px] bg-white px-4 pt-3.5 pb-4 shadow-float motion-reduce:animate-none" aria-live="polite">
+    <header class="flex items-start gap-2">
+      <h3 class="m-0 flex-1 text-[17px] leading-tight font-bold">{{ s.name }}</h3>
+      <button
+        type="button"
+        class="cursor-pointer px-0.5 text-[22px] leading-none text-ink-3 hover:text-ink"
+        aria-label="Fermer"
+        (click)="close()"
+      >
+        ×
+      </button>
+    </header>
+    <div class="mt-2.5 mb-3.5 flex flex-wrap items-center gap-1">
+      @for (l of s.lines; track l.id) {
+        <app-line-badge [line]="l" size="md" />
+      }
+      @switch (s.wheelchair) {
+        @case (1) {
+          <span class="ml-1.5 rounded-full bg-ok-bg px-2 py-0.5 text-xs text-ok-ink">♿ Accessible</span>
+        }
+        @case (2) {
+          <span class="ml-1.5 rounded-full bg-[#f1f3f4] px-2 py-0.5 text-xs text-ink-3">Non accessible en fauteuil</span>
+        }
+      }
+    </div>
+    <div class="grid grid-cols-2 gap-2">
+      <button
+        type="button"
+        class="inline-flex cursor-pointer items-center justify-center gap-1.5 rounded-[9px] border-[1.5px] border-line bg-white px-2.5 py-[9px] text-[13px] font-semibold text-ink hover:border-brand hover:text-brand"
+        (click)="setFrom()"
+      >
+        <span class="grid size-[18px] place-items-center rounded-full border-2 border-brand bg-white text-[10px] font-extrabold text-brand" aria-hidden="true">A</span>
+        Partir d’ici
+      </button>
+      <button
+        type="button"
+        class="inline-flex cursor-pointer items-center justify-center gap-1.5 rounded-[9px] border-[1.5px] border-line bg-white px-2.5 py-[9px] text-[13px] font-semibold text-ink hover:border-brand hover:text-brand"
+        (click)="setTo()"
+      >
+        <span class="grid size-[18px] place-items-center rounded-full bg-brand text-[10px] font-extrabold text-white" aria-hidden="true">B</span>
+        Aller ici
+      </button>
+      <button
+        type="button"
+        class="col-span-2 inline-flex cursor-pointer items-center justify-center gap-1.5 rounded-[9px] bg-brand-soft px-2.5 py-[9px] text-[13px] font-semibold text-brand hover:bg-brand-soft-hover"
+        (click)="showDepartures()"
+      >
+        ⏱ Prochains passages
+      </button>
+    </div>
+  </article>
+}

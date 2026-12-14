@@ -1,0 +1,93 @@
+<div #map class="absolute inset-0 bg-[#eef0f2]" role="application" aria-label="Plan du métro parisien"></div>
+
+<div class="absolute top-3 right-3 z-10 flex flex-col divide-y divide-line-soft overflow-hidden rounded-lg bg-white shadow-card">
+  <button
+    type="button"
+    class="grid size-9 cursor-pointer place-items-center text-lg text-ink-2 hover:bg-hover hover:text-brand"
+    aria-label="Zoomer"
+    title="Zoomer"
+    (click)="zoomBy(1)"
+  >
+    +
+  </button>
+  <button
+    type="button"
+    class="grid size-9 cursor-pointer place-items-center text-lg text-ink-2 hover:bg-hover hover:text-brand"
+    aria-label="Dézoomer"
+    title="Dézoomer"
+    (click)="zoomBy(-1)"
+  >
+    −
+  </button>
+  <button
+    type="button"
+    class="grid size-9 cursor-pointer place-items-center text-ink-2 hover:bg-hover hover:text-brand"
+    aria-label="Voir tout le réseau"
+    title="Voir tout le réseau"
+    (click)="recenter()"
+  >
+    <svg viewBox="0 0 24 24" class="size-[18px]" aria-hidden="true">
+      <path d="M4 9V4h5M20 9V4h-5M4 15v5h5M20 15v5h-5" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" />
+    </svg>
+  </button>
+  @if (modes().length > 1) {
+    <button
+      type="button"
+      class="relative grid size-9 cursor-pointer place-items-center text-ink-2 hover:bg-hover hover:text-brand"
+      [class.text-brand]="filterOpen()"
+      aria-label="Modes affichés"
+      title="Modes affichés"
+      [attr.aria-expanded]="filterOpen()"
+      (click)="filterOpen.set(!filterOpen())"
+    >
+      <svg viewBox="0 0 24 24" class="size-[18px]" aria-hidden="true">
+        <path d="m12 3 9 5-9 5-9-5 9-5Zm-9 9 9 5 9-5M3 16l9 5 9-5" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round" />
+      </svg>
+      @if (hiddenModes().size > 0) {
+        <span class="absolute top-1.5 right-1.5 size-2 rounded-full bg-amber-500" aria-hidden="true"></span>
+      }
+    </button>
+  }
+</div>
+
+@if (filterOpen() && modes().length > 1) {
+  <div class="absolute top-3 right-14 z-20 w-56 animate-rise rounded-xl bg-white p-3 shadow-float motion-reduce:animate-none">
+    <div class="mb-1.5 flex items-center justify-between">
+      <strong class="text-sm">Modes affichés</strong>
+      <button type="button" class="cursor-pointer px-1 text-lg leading-none text-ink-3 hover:text-ink" aria-label="Fermer" (click)="filterOpen.set(false)">
+        ×
+      </button>
+    </div>
+    <app-mode-filter layout="list" [(excluded)]="hiddenModes" />
+  </div>
+}
+
+@if (overlay() === 'network' && mstTotal() > 0) {
+  <div class="absolute top-3 left-3 z-10 rounded-lg bg-white px-3 py-2 text-[13px] tabular-nums shadow-card">
+    <strong>ACPM</strong> · {{ mstShown() }} / {{ mstTotal() }} arêtes
+  </div>
+}
+
+@if (tip(); as t) {
+  <div
+    class="pointer-events-none absolute z-20 flex -translate-x-1/2 -translate-y-full items-center gap-2 rounded-lg bg-white px-2.5 py-1.5 text-[13px] whitespace-nowrap shadow-float"
+    [style.left.px]="t.x"
+    [style.top.px]="t.y - 10"
+  >
+    <strong>{{ t.name }}</strong>
+    <span class="inline-flex gap-0.5">
+      @for (l of t.lines; track l.id) {
+        <app-line-badge [line]="l" size="sm" />
+      }
+    </span>
+  </div>
+}
+
+@if (selectedStation(); as id) {
+  <app-station-card class="absolute bottom-7 left-3 z-10 block w-[min(340px,calc(100%-24px))]" [stationId]="id" />
+}
+
+<!-- halo de la station sélectionnée, déplacé par OpenLayers (ol/Overlay) -->
+<div #pulse class="pointer-events-none relative size-[22px] rounded-full border-3 border-brand bg-brand/15">
+  <span class="absolute -inset-[3px] animate-ping rounded-full border-3 border-brand motion-reduce:animate-none"></span>
+</div>

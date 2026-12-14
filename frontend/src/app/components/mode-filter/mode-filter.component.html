@@ -1,0 +1,34 @@
+<div [class]="layout() === 'wrap' ? 'flex flex-wrap gap-1.5' : 'flex flex-col gap-0.5'">
+  @for (o of options(); track o.mode) {
+    <label
+      class="flex cursor-pointer items-center gap-2 text-[13px] font-semibold transition select-none has-focus-visible:outline-2 has-focus-visible:outline-brand"
+      [class]="
+        layout() === 'wrap'
+          ? 'rounded-full border-[1.5px] px-2.5 py-1.5 ' +
+            (o.checked ? 'border-brand bg-brand-soft text-brand' : 'border-line bg-white text-ink-3 line-through')
+          : 'rounded-md px-2 py-1.5 hover:bg-hover ' + (o.checked ? 'text-ink' : 'text-ink-3')
+      "
+      [title]="o.locked ? 'Il faut garder au moins un mode' : ''"
+    >
+      <input
+        type="checkbox"
+        [class]="layout() === 'wrap' ? 'sr-only' : 'size-4 accent-brand'"
+        [checked]="o.checked"
+        [disabled]="o.locked"
+        (change)="toggle(o.mode, $any($event.target).checked)"
+      />
+      <span class="flex -space-x-1" aria-hidden="true">
+        @for (c of o.colors; track $index) {
+          <span class="size-2.5 rounded-full ring-1 ring-white" [style.background]="c"></span>
+        }
+      </span>
+      <span class="flex-1">{{ o.label }}</span>
+      @if (layout() === 'list') {
+        <span class="text-xs font-normal text-ink-3 tabular-nums">{{ o.count }}</span>
+      }
+    </label>
+  }
+</div>
+@if (excluded().size > 0) {
+  <button type="button" class="mt-1.5 cursor-pointer text-xs text-brand hover:underline" (click)="all()">Tout cocher</button>
+}

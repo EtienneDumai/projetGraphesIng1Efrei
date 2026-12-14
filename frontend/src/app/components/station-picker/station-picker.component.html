@@ -1,0 +1,76 @@
+<label class="mb-1.5 flex items-center gap-2 text-[13px] font-semibold text-ink-2" [for]="uid">
+  @if (dotColor(); as c) {
+    <span class="size-2.5 rounded-full border-[3px] bg-white" [style.border-color]="c" aria-hidden="true"></span>
+  }
+  {{ label() }}
+</label>
+<div
+  class="relative flex items-center rounded-[10px] border-[1.5px] border-line bg-white transition focus-within:border-brand focus-within:ring-3 focus-within:ring-brand/20"
+  [class.rounded-b-none]="showList()"
+>
+  <input
+    #field
+    [id]="uid"
+    type="text"
+    role="combobox"
+    autocomplete="off"
+    spellcheck="false"
+    aria-autocomplete="list"
+    class="min-w-0 flex-1 bg-transparent px-3 py-[11px] text-[15px] text-ink outline-none"
+    [attr.aria-expanded]="open()"
+    [attr.aria-controls]="uid + '-list'"
+    [attr.aria-activedescendant]="open() ? uid + '-opt-' + active() : null"
+    [placeholder]="placeholder()"
+    [value]="text()"
+    (input)="onInput($any($event.target).value)"
+    (keydown)="onKeydown($event)"
+    (focus)="onFocus()"
+  />
+  @if (selected(); as s) {
+    <span class="flex max-w-[45%] gap-0.5 overflow-hidden pr-1" aria-hidden="true">
+      @for (l of s.lines; track l.id) {
+        <app-line-badge [line]="l" size="sm" />
+      }
+    </span>
+  }
+  @if (text()) {
+    <button
+      type="button"
+      class="cursor-pointer px-2.5 pt-1 pb-1.5 text-xl leading-none text-ink-3 hover:text-ink"
+      aria-label="Effacer"
+      (click)="clear()"
+    >
+      ×
+    </button>
+  }
+</div>
+@if (showList()) {
+  <ul
+    class="absolute inset-x-0 z-20 max-h-80 list-none overflow-y-auto rounded-b-[10px] border-[1.5px] border-t-0 border-brand bg-white p-1 shadow-float"
+    role="listbox"
+    [id]="uid + '-list'"
+  >
+    @for (s of suggestions(); track s.id; let i = $index) {
+      <li
+        role="option"
+        class="flex cursor-pointer items-center gap-2 rounded-md px-2.5 py-2"
+        [class.bg-brand-soft]="i === active()"
+        [id]="uid + '-opt-' + i"
+        [attr.aria-selected]="i === active()"
+        (mousedown)="$event.preventDefault()"
+        (click)="choose(s)"
+        (mouseenter)="active.set(i)"
+      >
+        <span class="min-w-0 flex-1 truncate text-sm">{{ s.name }}</span>
+        @if (s.wheelchair === 1) {
+          <span class="text-[13px]" title="Station accessible en fauteuil roulant" aria-label="accessible">♿</span>
+        }
+        <span class="flex flex-wrap justify-end gap-0.5">
+          @for (l of s.lines; track l.id) {
+            <app-line-badge [line]="l" size="sm" />
+          }
+        </span>
+      </li>
+    }
+  </ul>
+}

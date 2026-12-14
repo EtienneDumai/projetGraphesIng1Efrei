@@ -1,0 +1,103 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 960 560" width="960" height="560" font-family="Inter, Segoe UI, Helvetica, Arial, sans-serif">
+  <title>Architecture de Métro, Efrei, Dodo</title>
+  <defs>
+    <marker id="arrow" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
+      <path d="M0 0 10 5 0 10z" fill="#4a4d55"/>
+    </marker>
+    <style>
+      .box { fill: #ffffff; stroke: #d9d8d2; stroke-width: 1.5; }
+      .title { font-size: 15px; font-weight: 700; fill: #1b1b1f; }
+      .text { font-size: 12.5px; fill: #4a4d55; }
+      .small { font-size: 11.5px; fill: #7b7f88; }
+      .zone { fill: none; stroke: #233c8f; stroke-width: 1.5; stroke-dasharray: 6 5; }
+      .zone-label { font-size: 12px; font-weight: 700; fill: #233c8f; letter-spacing: 0.04em; }
+      .flow { stroke: #4a4d55; stroke-width: 1.6; fill: none; marker-end: url(#arrow); }
+      .flow-dash { stroke: #7b7f88; stroke-width: 1.4; fill: none; stroke-dasharray: 5 4; marker-end: url(#arrow); }
+      .label { font-size: 11.5px; fill: #1b1b1f; }
+      .label-bg { fill: #f4f3ef; }
+    </style>
+  </defs>
+
+  <rect width="960" height="560" fill="#f4f3ef"/>
+
+  <!-- Navigateur -->
+  <rect class="box" x="40" y="40" width="220" height="96" rx="12"/>
+  <text class="title" x="60" y="70">Navigateur</text>
+  <text class="text" x="60" y="94">Application Angular 21</text>
+  <text class="small" x="60" y="116">carte OpenLayers · Tailwind CSS</text>
+
+  <!-- Docker zone -->
+  <rect class="zone" x="320" y="20" width="400" height="380" rx="16"/>
+  <text class="zone-label" x="340" y="44">DOCKER COMPOSE</text>
+
+  <!-- Frontend container -->
+  <rect class="box" x="350" y="60" width="340" height="100" rx="12"/>
+  <rect x="350" y="60" width="6" height="100" rx="3" fill="#233c8f"/>
+  <text class="title" x="372" y="90">metro-frontend · nginx</text>
+  <text class="text" x="372" y="114">sert le build Angular (port 4200)</text>
+  <text class="small" x="372" y="136">relaie /api/* vers le backend</text>
+
+  <!-- Backend container -->
+  <rect class="box" x="350" y="210" width="340" height="160" rx="12"/>
+  <rect x="350" y="210" width="6" height="160" rx="3" fill="#009688"/>
+  <text class="title" x="372" y="240">metro-backend · FastAPI</text>
+  <text class="text" x="372" y="264">/stations · /lines · /route · /realtime · /meta</text>
+  <text class="text" x="372" y="290">Dijkstra V2 (stations) et V3 (quais + horaires)</text>
+  <text class="text" x="372" y="314">tas binaire et dichotomie codés à la main</text>
+  <text class="small" x="372" y="342">port 8000 · données chargées au démarrage</text>
+
+  <!-- Data -->
+  <rect class="box" x="350" y="440" width="340" height="96" rx="12"/>
+  <rect x="350" y="440" width="6" height="96" rx="3" fill="#e8710a"/>
+  <text class="title" x="372" y="470">backend/data/ (JSON)</text>
+  <text class="text" x="372" y="494">data/ = métro · data/idf/ = + RER, Transilien, tram</text>
+  <text class="small" x="372" y="516">graphe, quais, correspondances, horaires, tracés</text>
+
+  <!-- Pipeline -->
+  <rect class="box" x="40" y="440" width="230" height="96" rx="12"/>
+  <text class="title" x="60" y="470">Pipeline Python</text>
+  <text class="text" x="60" y="494">build_metro · build_geometry</text>
+  <text class="small" x="60" y="516">lancé à la main, ~25 s</text>
+
+  <!-- Open data -->
+  <rect class="box" x="40" y="250" width="230" height="110" rx="12"/>
+  <text class="title" x="60" y="280">Open data IDFM</text>
+  <text class="text" x="60" y="304">GTFS (horaires, quais)</text>
+  <text class="text" x="60" y="324">tracés du réseau ferré</text>
+  <text class="small" x="60" y="346">data/raw/, non versionné</text>
+
+  <!-- External services -->
+  <rect class="box" x="760" y="60" width="170" height="100" rx="12"/>
+  <text class="title" x="780" y="90">OpenStreetMap</text>
+  <text class="text" x="780" y="114">tuiles du fond</text>
+  <text class="small" x="780" y="136">de carte</text>
+
+  <rect class="box" x="760" y="230" width="170" height="120" rx="12"/>
+  <text class="title" x="780" y="260">API PRIM</text>
+  <text class="text" x="780" y="284">temps réel IDFM</text>
+  <text class="small" x="780" y="306">cache 60 s, quota</text>
+  <text class="small" x="780" y="326">repli : horaires GTFS</text>
+
+  <!-- Flows -->
+  <path class="flow" d="M260 88 H346"/>
+  <rect class="label-bg" x="270" y="66" width="68" height="16" rx="4"/>
+  <text class="label" x="276" y="78">HTTP</text>
+
+  <path class="flow" d="M520 160 V206"/>
+  <rect class="label-bg" x="528" y="174" width="96" height="16" rx="4"/>
+  <text class="label" x="534" y="186">/api → :8000</text>
+
+  <path class="flow" d="M520 436 V374"/>
+  <rect class="label-bg" x="528" y="408" width="56" height="16" rx="4"/>
+  <text class="label" x="534" y="420">lecture</text>
+
+  <path class="flow" d="M155 360 V436"/>
+  <path class="flow" d="M270 488 H346"/>
+  <rect class="label-bg" x="282" y="466" width="52" height="16" rx="4"/>
+  <text class="label" x="288" y="478">écrit</text>
+
+  <path class="flow-dash" d="M690 290 H756"/>
+  <path class="flow-dash" d="M150 40 V10 H845 V56"/>
+  <rect class="label-bg" x="420" y="2" width="120" height="16" rx="4"/>
+  <text class="label" x="426" y="14">tuiles (navigateur)</text>
+</svg>

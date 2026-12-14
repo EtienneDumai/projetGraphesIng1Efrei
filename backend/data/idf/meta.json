@@ -1,0 +1,1 @@
+{"source":"GTFS IDFM 20261121-20261223","generated_at":"2026-11-25T00:02:21+00:00","feed_start":"20261121","feed_end":"20261223","dwell_seconds":10,"modes":["metro","rer","train","tram","navette"],"counts":{"lines":49,"stations":969,"platforms":1840,"edges":2527,"walks":133,"transfers":3565,"trips":114155}}
