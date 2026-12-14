@@ -52,7 +52,7 @@ export function toStationCollection(stations: Station[]): MapFeatureCollection<S
           name: station.name,
           line: position.line,
           lineName: line?.name ?? '',
-          color: line?.mode === 'metro' ? line.color : '#9ca3af',
+          color: line?.color ?? '#9ca3af',
         },
         geometry: { type: 'Point', coordinates: [position.lon, position.lat] },
       });

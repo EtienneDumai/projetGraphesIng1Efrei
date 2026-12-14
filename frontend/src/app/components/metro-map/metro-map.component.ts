@@ -314,12 +314,7 @@ export class MetroMap implements AfterViewInit, OnDestroy {
           source: 'metro-lines',
           layout: { 'line-cap': 'round', 'line-join': 'round' },
           paint: {
-            'line-color': [
-              'case',
-              ['==', ['get', 'mode'], 'metro'],
-              ['coalesce', ['get', 'color'], '#233c8f'],
-              '#9ca3af',
-            ],
+            'line-color': ['coalesce', ['get', 'color'], '#233c8f'],
             'line-width': ['interpolate', ['linear'], ['zoom'], 8, 2, 12, 4, 16, 6],
             'line-opacity': 0.9,
           },
@@ -536,12 +531,7 @@ export class MetroMap implements AfterViewInit, OnDestroy {
       'line-color',
       muted
         ? '#b7bdc5'
-        : [
-            'case',
-            ['==', ['get', 'mode'], 'metro'],
-            ['coalesce', ['get', 'color'], '#233c8f'],
-            '#9ca3af',
-          ],
+        : ['coalesce', ['get', 'color'], '#233c8f'],
     );
     this.map.setPaintProperty('metro-lines', 'line-opacity', muted ? 0.68 : 0.9);
     this.map.setPaintProperty('metro-stations', 'circle-color', muted ? '#b7bdc5' : ['get', 'color']);
