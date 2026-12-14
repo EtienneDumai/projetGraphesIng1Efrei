@@ -1,0 +1,3 @@
+object_type,object_id,object_system,object_code
+stop_point,q:B1,netex_monomodal_stopplace,monomodalStopPlace:900
+stop_point,q:B2,netex_monomodal_stopplace,monomodalStopPlace:900

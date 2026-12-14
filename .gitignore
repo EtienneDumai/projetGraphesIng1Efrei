@@ -1,0 +1,19 @@
+# Python
+__pycache__/
+*.py[cod]
+.pytest_cache/
+.venv/
+venv/
+
+# Données brutes (GTFS IDFM ~ 940 Mo décompressé, tracés) : jamais dans le dépôt.
+# Seul le résultat compact de backend/data/ est versionné.
+backend/data/raw/
+*.zip
+
+# Secrets (jeton PRIM)
+.env
+
+# Éditeurs / OS
+.DS_Store
+.idea/
+.vscode/

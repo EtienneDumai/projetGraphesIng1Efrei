@@ -1,0 +1,130 @@
+# Backend (données + algos + API)
+
+## Installation
+
+```bash
+cd backend
+python3 -m venv .venv
+source .venv/bin/activate      # sous Windows : .venv\Scripts\activate
+pip install -r requirements.txt
+```
+
+Lancer l'API :
+
+```bash
+uvicorn app.main:app --reload
+```
+
+La doc Swagger est sur http://127.0.0.1:8000/docs
+
+Lancer les tests :
+
+```bash
+pytest
+```
+
+## Données
+
+Les fichiers de `data/` sont déjà générés, donc pas besoin du GTFS pour lancer l'API.
+
+Pour les régénérer, mettre le GTFS dans `data/raw/gtfs/` et les tracés dans `data/raw/` (le dossier `raw` n'est pas versionné, le GTFS fait presque 1 Go), puis :
+
+```bash
+python -m pipeline.build_metro --gtfs data/raw/gtfs
+python -m pipeline.build_geometry --traces data/raw/traces-du-reseau-ferre-idf.geojson
+```
+
+Où trouver les fichiers :
+- GTFS IDFM : lien SharePoint du sujet (version du 02/03/2024) ou https://data.iledefrance-mobilites.fr/explore/dataset/offre-horaires-tc-gtfs-idfm/
+- Tracés : https://data.iledefrance-mobilites.fr/explore/dataset/traces-du-reseau-ferre-idf/ (export GeoJSON). Les 16 lignes y sont, 3bis et 7bis compris.
+
+Pour l'instant, les données viennent du GTFS IDFM actuel (valable du 17/11 au 16/12/2026), parce que le lien SharePoint du prof demande une connexion. Pour revenir à la version de 2024, il suffit de relancer les deux commandes avec son GTFS. Ça prend une dizaine de secondes.
+
+Ce qu'il y a dans `data/` :
+- `stations.json` : les 321 stations (id, nom, position, lignes, quais, accessibilité)
+- `lines.json` : les 16 lignes avec leurs couleurs
+- `graph.json` : le graphe des stations, orienté. Une arête = `{from, to, line, duration}`, la durée vaut la médiane du GTFS + 10 s
+- `platforms.json` : les quais et leur station
+- `transfers.json` : les temps de correspondance entre quais
+- `timetable.json.gz` : tous les horaires du métro, compressés
+- `edges_geometry.json` et `lines.geojson` : les vrais tracés pour la carte
+
+Pour Lola : `MetroNetwork().undirected_edges()` renvoie le graphe non orienté pour la connexité et Kruskal.
+
+## API
+
+- `GET /stations` : liste des stations
+- `GET /lines` : les lignes en GeoJSON (MultiLineString + couleur)
+- `GET /route?from=...&to=...&depart=2026-11-18T08:30` : itinéraire
+  - `from` / `to` : id ou nom de station
+  - `arrivee=...` à la place de `depart` pour « arriver avant »
+  - `version=2` pour le Dijkstra sans horaires (par défaut c'est la V3)
+- `GET /realtime/{station}` : prochains passages
+- `GET /meta` : période couverte par le GTFS
+- `/connectivity` et `/mst` : à ajouter (Lola)
+
+Exemple de réponse de `/route` (raccourci) :
+
+```json
+{
+  "version": 3,
+  "mode": "depart",
+  "from": {"id": "IDFM:71264", "name": "Châtelet", "lat": 48.858, "lon": 2.348},
+  "to": {"id": "...", "name": "Neuilly - Porte Maillot", "lat": 48.878, "lon": 2.283},
+  "departure": "2026-11-18T08:30:00+01:00",
+  "arrival": "2026-11-18T08:44:37+01:00",
+  "duration": 877,
+  "transfers": 0,
+  "warnings": [],
+  "steps": [
+    {
+      "type": "ride",
+      "line": {"id": "IDFM:C01371", "name": "1", "color": "#FFBE00", "text_color": "#000000"},
+      "direction": "La Défense",
+      "from": {"...": "..."}, "to": {"...": "..."},
+      "departure": "...", "arrival": "...",
+      "wait": 87, "duration": 790, "num_stops": 10,
+      "stops": [{"id": "...", "name": "Châtelet", "lat": 48.858, "lon": 2.348, "time": "..."}],
+      "coordinates": [[2.348, 48.858]]
+    }
+  ],
+  "description": "Départ de Châtelet à 08:30, ..."
+}
+```
+
+Entre deux étapes `ride`, il y a une étape `transfer` : `{station, to_station, from_line, to_line, walk, wait}`. Les durées sont en secondes.
+
+En cas d'erreur l'API renvoie `{"error": "...", "message": "..."}`, avec les codes suivants :
+- `station_not_found`
+- `same_station`
+- `no_route`
+- `no_service` (plus de métro)
+
+## Algorithmes
+
+La V2 (`metro/route_static.py`) est un Dijkstra classique sur le graphe des stations, sans horaires, avec des correspondances à 0 s.
+
+La V3 (`metro/route_timed.py`) est plus intéressante. Les nœuds sont les quais, et on ne minimise pas une somme de poids mais l'heure d'arrivée. Quand on est sur un quai à l'heure t, on cherche par dichotomie le prochain train qui part après t. Une correspondance coûte le temps donné par `transfers.txt`. Comme partir plus tard ne fait jamais arriver plus tôt, Dijkstra reste correct.
+
+Pour « arriver avant », c'est le même algo à l'envers : on part de l'arrivée et on cherche le départ le plus tard possible.
+
+Il y a un piège que je n'avais pas vu au début. Avec seulement le premier Dijkstra, une recherche à 4 h du matin depuis Châtelet proposait de marcher jusqu'à Hôtel de Ville pour attendre le premier train de la 11, qui passe pourtant à Châtelet juste avant. Même heure d'arrivée, mais trajet absurde. Du coup, en mode départ, on fait trois passes :
+1. au plus tôt, pour trouver l'heure d'arrivée ;
+2. à rebours, pour trouver le départ le plus tard qui arrive à cette heure-là ;
+3. au plus tôt depuis ce départ, pour construire le trajet affiché.
+
+Le tas et la dichotomie sont codés à la main (`metro/heap.py`, `metro/timetable.py`). Pour vérifier la V3, `test_dijkstra_matches_connection_scan` la compare à un autre algorithme (Connection Scan) sur 25 trajets tirés au hasard. Les heures d'arrivée doivent être exactement les mêmes.
+
+Ce qui m'a pris du temps dans les données :
+- les horaires au-delà de minuit : `25:06:00` veut dire 1h06 le lendemain, donc pour une recherche à 0h20 il faut aussi charger les trains de la veille ;
+- les jours fériés, qui passent par `calendar_dates.txt` ;
+- les dates hors de la période du GTFS : on prend le même jour de la semaine dans la période couverte, et on le signale dans `warnings` ;
+- les branches des lignes 7 et 13 : elles sont vérifiées par un test (Maison Blanche et La Fourche).
+
+## Temps réel
+
+Il faut un compte sur https://prim.iledefrance-mobilites.fr. Copier `.env.example` en `.env` et mettre le jeton dans `PRIM_API_KEY`.
+
+Les réponses sont gardées 60 s en cache, et on compte les appels de la journée pour ne pas dépasser le quota. S'il n'y a pas de jeton, ou si PRIM ne répond pas, l'API renvoie les horaires théoriques avec `"source": "theoretical"`. Le front peut donc toujours afficher quelque chose.
+
+Attention : je n'ai pas encore pu tester avec la vraie API PRIM. Les tests utilisent de fausses réponses construites à partir de la doc SIRI Lite. Il faudra vérifier le format dès qu'on aura le jeton.
