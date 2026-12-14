@@ -62,10 +62,11 @@ def group_hops(hops):
 
 def make_ride(net, group, day, wait):
     hops = group["hops"]
-    stops = [dict(net.station_ref(hops[0]["from_station"]), time=iso_at(day, hops[0]["dep"]))]
+    route = group["route"]
+    stops = [dict(net.station_ref(hops[0]["from_station"], route), time=iso_at(day, hops[0]["dep"]))]
     coords = []
     for h in hops:
-        stops.append(dict(net.station_ref(h["to_station"]), time=iso_at(day, h["arr"])))
+        stops.append(dict(net.station_ref(h["to_station"], route), time=iso_at(day, h["arr"])))
         segment = net.segment_coords(h["from_station"], h["to_station"], h["route"])
         if coords:
             segment = segment[1:]
@@ -100,7 +101,8 @@ def build_itinerary(net, hops, day, t_ready, version, mode, requested, service_d
             for h in group["hops"]:
                 walk_time += h["arr"] - h["dep"]
                 if walk_from is None:
-                    walk_from = net.platforms[h["from"]]["station"]
+                    # V3 : la marche va de quai a quai ; V2 : de station a station
+                    walk_from = h.get("from_station") or net.platforms[h["from"]]["station"]
             clock = group["hops"][-1]["arr"]
             continue
 
@@ -123,7 +125,7 @@ def build_itinerary(net, hops, day, t_ready, version, mode, requested, service_d
 
     rides = [s for s in steps if s["type"] == "ride"]
     if not rides:
-        raise RouteError("no_route", "Aucun trajet en métro trouvé.")
+        raise RouteError("no_route", "Aucun trajet trouvé.")
 
     t_arr = hops[-1]["arr"]
     result = {

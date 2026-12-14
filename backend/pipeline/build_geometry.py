@@ -118,14 +118,15 @@ class GeoGraph:
 
 
 def load_traces(path):
-    # idrefligc "C01376" dans le GeoJSON = route_id "IDFM:C01376" dans le GTFS
+    # idrefligc "C01376" dans le GeoJSON = route_id "IDFM:C01376" dans le GTFS.
+    # On charge tous les modes (metro, RER, train, tram...) : seules les lignes de lines.json serviront
     with open(path, encoding="utf-8") as f:
         data = json.load(f)
     traces = defaultdict(list)
     for feature in data["features"]:
         props = feature.get("properties") or {}
         geom = feature.get("geometry")
-        if str(props.get("mode", "")).upper() != "METRO" or not geom:
+        if not geom or not props.get("idrefligc"):
             continue
         if geom["type"] == "LineString":
             traces["IDFM:" + props["idrefligc"]].append(geom["coordinates"])
@@ -219,7 +220,8 @@ def build(data_dir, traces_path=None):
             if e["line"] == line["id"] and pair not in seen:
                 seen.add(pair)
                 multi.append(result[e["from"] + "|" + e["to"] + "|" + line["id"]])
-        props = {"id": line["id"], "name": line["name"], "color": line["color"], "text_color": line["text_color"]}
+        props = {"id": line["id"], "name": line["name"], "mode": line.get("mode", "metro"),
+                 "color": line["color"], "text_color": line["text_color"]}
         features.append({"type": "Feature", "properties": props,
                          "geometry": {"type": "MultiLineString", "coordinates": multi}})
 

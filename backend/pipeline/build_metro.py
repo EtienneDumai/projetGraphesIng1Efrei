@@ -1,7 +1,8 @@
-# Pretraitement du GTFS : on garde que le metro et on ecrit des json dans data/
+# Pretraitement du GTFS : on garde les modes demandes (le metro par defaut) et on ecrit des json.
 # A lancer depuis backend/ :
-#   python -m pipeline.build_metro --gtfs data/raw/gtfs
-# (environ 10 s, quasiment tout le temps passe a lire stop_times.txt)
+#   python -m pipeline.build_metro --gtfs data/raw/gtfs                                  # metro seul -> data/
+#   python -m pipeline.build_metro --gtfs data/raw/gtfs --modes rail --out data/idf      # + RER, Transilien, tram...
+# (quasiment tout le temps passe a lire stop_times.txt)
 import argparse
 import gzip
 import json
@@ -18,22 +19,62 @@ VITESSE_MARCHE = 1.0   # m/s, pour estimer une correspondance qui manque dans tr
 NOMS_LIGNES = {"3B": "3bis", "7B": "7bis"}
 JOURS = ["monday", "tuesday", "wednesday", "thursday", "friday", "saturday", "sunday"]
 
+# modes dans l'ordre d'affichage. "navette" = CDG VAL, Orlyval, funiculaire, cable C1
+MODES = ["metro", "rer", "train", "tram", "navette", "ter", "bus"]
+GROUPES = {
+    "rail": ["metro", "rer", "train", "tram", "navette"],
+    "all": MODES,
+}
 
-def line_order(name):
-    # pour trier 1, 2, 3, 3bis, 4 ... 14 et pas 1, 10, 11 ...
+
+def parse_modes(text):
+    # "metro,rer" ou "rail" ou "all"
+    modes = set()
+    for m in text.split(","):
+        m = m.strip().lower()
+        if m in GROUPES:
+            modes.update(GROUPES[m])
+        elif m in MODES:
+            modes.add(m)
+        elif m:
+            raise SystemExit("mode inconnu : %s (possibles : %s, ou %s)" % (m, ", ".join(MODES), ", ".join(GROUPES)))
+    return [m for m in MODES if m in modes]
+
+
+def route_mode(r):
+    # route_type GTFS : 0 tram, 1 metro, 2 train, 3 bus, 6 cable, 7 funiculaire
+    t = r["route_type"].strip()
+    name = r["route_short_name"].strip()
+    if t == "1":
+        return "metro"
+    if t == "2":
+        if name in ("A", "B", "C", "D", "E"):
+            return "rer"
+        return "ter" if name == "TER" else "train"
+    if t == "0":
+        return "tram" if name.startswith("T") else "navette"
+    if t == "3":
+        return "bus"
+    return "navette"
+
+
+def line_order(name, mode="metro"):
+    # pour trier 1, 2, 3, 3bis, 4 ... 14 et pas 1, 10, 11 ..., le metro avant le RER etc.
     num = "".join(c for c in name if c.isdigit())
-    return (int(num) if num else 999, name)
+    return (MODES.index(mode) if mode in MODES else len(MODES), int(num) if num else 999, name)
 
 
-def load_lines(gtfs):
+def load_lines(gtfs, modes=("metro",)):
     lines = {}
     for r in read_csv(gtfs, "routes.txt"):
-        if r["route_type"].strip() != "1":  # 1 = metro
+        mode = route_mode(r)
+        if mode not in modes:
             continue
         name = r["route_short_name"] or r["route_long_name"]
         lines[r["route_id"]] = {
             "id": r["route_id"],
-            "name": NOMS_LIGNES.get(name, name),
+            "name": NOMS_LIGNES.get(name, name) if mode == "metro" else name,
+            "mode": mode,
             "color": "#" + (r["route_color"] or "888888").upper(),
             "text_color": "#" + (r["route_text_color"] or "FFFFFF").upper(),
         }
@@ -54,7 +95,7 @@ def load_trips(gtfs, lines):
 
 
 def load_stop_times(gtfs, trips):
-    # on lit tout le fichier mais on garde seulement les trips de metro
+    # on lit tout le fichier mais on garde seulement les trips des lignes choisies
     stop_times = defaultdict(list)
     n = 0
     for r in read_csv(gtfs, "stop_times.txt"):
@@ -162,7 +203,11 @@ def build_timetable_and_edges(stop_times, trips, stations, station_of):
 
     for tid, stops in stop_times.items():
         trip = trips[tid]
-        headsign = trip["headsign"] or stations[station_of[stops[-1][1]]]["name"]
+        headsign = trip["headsign"]
+        # pour le RER et le Transilien, trip_headsign est un code de mission ("JUJU", "ECCO") :
+        # on affiche plutot le terminus
+        if not headsign or (headsign.isalpha() and headsign.isupper() and len(headsign) <= 6):
+            headsign = stations[station_of[stops[-1][1]]]["name"]
 
         key = (trip["route"], trip["direction"], headsign, tuple(s[1] for s in stops))
         if key not in pattern_ids:
@@ -236,6 +281,17 @@ def build_transfers(gtfs, stations, platforms):
     return sorted(transfers.values(), key=lambda t: (t["from"], t["to"]))
 
 
+def build_walks(transfers, platforms):
+    # correspondances a pied entre deux stations differentes (ex : Chatelet metro -> Chatelet-Les Halles RER),
+    # au niveau station pour le Dijkstra V2 qui ne connait pas les quais. On garde la plus courte.
+    best = {}
+    for t in transfers:
+        u, v = platforms[t["from"]]["station"], platforms[t["to"]]["station"]
+        if u != v and ((u, v) not in best or t["duration"] < best[(u, v)]):
+            best[(u, v)] = t["duration"]
+    return [{"from": u, "to": v, "duration": d} for (u, v), d in sorted(best.items())]
+
+
 def build_calendar(gtfs, services):
     calendar = {}
     for sid in services:
@@ -260,16 +316,16 @@ def save_json(folder, name, data):
         json.dump(data, f, ensure_ascii=False, separators=(",", ":"))
 
 
-def build(gtfs, out):
+def build(gtfs, out, modes=("metro",)):
     os.makedirs(out, exist_ok=True)
 
-    lines = load_lines(gtfs)
+    lines = load_lines(gtfs, modes)
     if not lines:
-        raise SystemExit("pas de ligne de metro (route_type=1) dans routes.txt")
-    print(len(lines), "lignes de metro")
+        raise SystemExit("aucune ligne pour les modes %s dans routes.txt" % ", ".join(modes))
+    print(len(lines), "lignes :", dict(Counter(l["mode"] for l in lines.values())))
 
     trips = load_trips(gtfs, lines)
-    print(len(trips), "trips de metro")
+    print(len(trips), "trips")
     stop_times = load_stop_times(gtfs, trips)
 
     stations, platforms, station_of = build_stations(gtfs, stop_times, trips)
@@ -279,6 +335,7 @@ def build(gtfs, out):
     print(len(edges), "aretes,", len(timetable["trips"]), "trips")
 
     transfers = build_transfers(gtfs, stations, platforms)
+    walks = build_walks(transfers, platforms)
     calendar = build_calendar(gtfs, timetable["services"])
     timetable = {"services": timetable["services"], "calendar": calendar, "patterns": timetable["patterns"],
                  "profiles": timetable["profiles"], "trips": timetable["trips"]}
@@ -290,13 +347,15 @@ def build(gtfs, out):
 
     # export
     nb_stations = Counter(l for st in stations.values() for l in st["lines"])
-    lines_list = sorted(lines.values(), key=lambda l: line_order(l["name"]))
+    # une ligne sans aucun trip dans la periode du GTFS ne sert a rien
+    lines_list = sorted((l for l in lines.values() if nb_stations[l["id"]]),
+                        key=lambda l: line_order(l["name"], l["mode"]))
     for l in lines_list:
         l["stations"] = nb_stations[l["id"]]
 
     stations_list = []
     for st in sorted(stations.values(), key=lambda s: s["name"]):
-        st["lines"] = sorted(st["lines"], key=lambda r: line_order(lines[r]["name"]))
+        st["lines"] = sorted(st["lines"], key=lambda r: line_order(lines[r]["name"], lines[r]["mode"]))
         st["platforms"] = sorted(st["platforms"])
         st["monitoring_refs"] = sorted(st["monitoring_refs"])
         stations_list.append(st)
@@ -307,15 +366,17 @@ def build(gtfs, out):
         "feed_start": feed_start,
         "feed_end": feed_end,
         "dwell_seconds": TEMPS_ARRET,
-        "counts": {"lines": len(lines), "stations": len(stations), "platforms": len(platforms),
-                   "edges": len(edges), "transfers": len(transfers), "trips": len(timetable["trips"])},
+        "modes": list(modes),
+        "counts": {"lines": len(lines_list), "stations": len(stations), "platforms": len(platforms),
+                   "edges": len(edges), "walks": len(walks), "transfers": len(transfers),
+                   "trips": len(timetable["trips"])},
     }
 
     save_json(out, "meta.json", meta)
     save_json(out, "lines.json", lines_list)
     save_json(out, "stations.json", stations_list)
     save_json(out, "platforms.json", platforms)
-    save_json(out, "graph.json", {"nodes": [s["id"] for s in stations_list], "edges": edges})
+    save_json(out, "graph.json", {"nodes": [s["id"] for s in stations_list], "edges": edges, "walks": walks})
     save_json(out, "transfers.json", transfers)
     with gzip.open(os.path.join(out, "timetable.json.gz"), "wt", encoding="utf-8", compresslevel=9) as f:
         json.dump(timetable, f, ensure_ascii=False, separators=(",", ":"))
@@ -327,5 +388,8 @@ if __name__ == "__main__":
     parser = argparse.ArgumentParser()
     parser.add_argument("--gtfs", required=True, help="dossier avec les .txt du GTFS")
     parser.add_argument("--out", default=os.path.join(os.path.dirname(__file__), "..", "data"))
+    parser.add_argument("--modes", default="metro",
+                        help="modes a garder, separes par des virgules : " + ", ".join(MODES)
+                        + " ; ou 'rail' (metro, RER, train, tram, navettes) ; ou 'all'")
     args = parser.parse_args()
-    print(json.dumps(build(args.gtfs, args.out), indent=2))
+    print(json.dumps(build(args.gtfs, args.out, parse_modes(args.modes)), indent=2))

@@ -26,7 +26,11 @@ class MetroNetwork:
         self.lines = {l["id"]: l for l in self.load("lines.json")}
         self.stations = {s["id"]: s for s in self.load("stations.json")}
         self.platforms = self.load("platforms.json")
-        self.edges = self.load("graph.json")["edges"]  # aretes orientees station -> station
+        graph = self.load("graph.json")
+        self.edges = graph["edges"]  # aretes orientees station -> station
+        # correspondances a pied entre deux stations differentes (seulement dans les donnees multimodales)
+        self.walks = graph.get("walks", [])
+        self.modes = self.meta.get("modes", ["metro"])
 
         self.transfers_out = {}
         self.transfers_in = {}
@@ -39,7 +43,16 @@ class MetroNetwork:
         if os.path.exists(os.path.join(self.data_dir, "edges_geometry.json")):
             self.edge_geometry = self.load("edges_geometry.json")
 
+        # position d'une station sur le trace de chaque ligne (= bout des aretes dessinees),
+        # pour que les points de la carte tombent pile sur les lignes
+        self.line_position = {}
+        for key, coords in self.edge_geometry.items():
+            u, v, r = key.split("|")
+            self.line_position.setdefault((u, r), coords[0])
+            self.line_position.setdefault((v, r), coords[-1])
+
         self.timetable = Timetable(os.path.join(self.data_dir, "timetable.json.gz"))
+        self.timetable.route_mode = {r: self.line_mode(r) for r in self.lines}
 
         self.by_name = {}
         for sid, s in self.stations.items():
@@ -67,13 +80,47 @@ class MetroNetwork:
             raise StationNotFound("Station ambiguë : %s (%s...)" % (ref, ", ".join(names)))
         raise StationNotFound("Station inconnue : %s" % ref)
 
-    def station_ref(self, sid):
+    def line_positions(self, sid):
+        # [{line, lon, lat}] : ou dessiner la station sur chacune de ses lignes
         s = self.stations[sid]
-        return {"id": sid, "name": s["name"], "lat": s["lat"], "lon": s["lon"]}
+        result = []
+        for r in s["lines"]:
+            lon, lat = self.line_position.get((sid, r), (s["lon"], s["lat"]))
+            result.append({"line": r, "lon": lon, "lat": lat})
+        return result
+
+    def position(self, sid, route_id=None):
+        # (lon, lat) sur le trace de la ligne, ou moyenne des lignes si on n'en donne pas
+        s = self.stations[sid]
+        if route_id and (sid, route_id) in self.line_position:
+            return tuple(self.line_position[(sid, route_id)])
+        pts = [self.line_position[(sid, r)] for r in s["lines"] if (sid, r) in self.line_position]
+        if not pts:
+            return s["lon"], s["lat"]
+        return sum(p[0] for p in pts) / len(pts), sum(p[1] for p in pts) / len(pts)
+
+    def station_ref(self, sid, route_id=None):
+        lon, lat = self.position(sid, route_id)
+        return {"id": sid, "name": self.stations[sid]["name"], "lat": round(lat, 6), "lon": round(lon, 6)}
+
+    def line_mode(self, route_id):
+        return self.lines[route_id].get("mode", "metro")
+
+    def parse_modes(self, text):
+        # "metro,rer" -> {"metro", "rer"} ; None ou "" = tous les modes du reseau
+        if not text:
+            return None
+        modes = set(m.strip() for m in text.split(",") if m.strip())
+        unknown = modes - set(self.modes)
+        if unknown:
+            raise ValueError("Mode inconnu : %s (modes disponibles : %s)."
+                             % (", ".join(sorted(unknown)), ", ".join(self.modes)))
+        return None if modes >= set(self.modes) else modes
 
     def line_ref(self, route_id):
         l = self.lines[route_id]
-        return {"id": route_id, "name": l["name"], "color": l["color"], "text_color": l["text_color"]}
+        return {"id": route_id, "name": l["name"], "mode": l.get("mode", "metro"), "color": l["color"],
+                "text_color": l["text_color"]}
 
     def undirected_edges(self):
         # pour Lola (connexite + Kruskal) : on oublie le sens, et si les deux sens n'ont pas

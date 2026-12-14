@@ -1,0 +1,42 @@
+/* Tailwind et le thème de l'application. Tout le reste du style est en classes Tailwind dans les templates. */
+@import 'tailwindcss';
+
+@theme {
+  --font-sans: 'Inter', system-ui, -apple-system, 'Segoe UI', Roboto, 'Helvetica Neue', Arial, sans-serif;
+
+  --color-brand: #233c8f;
+  --color-brand-dark: #1a2f73;
+  --color-brand-soft: #e9edf8;
+  --color-brand-soft-hover: #dce3f5;
+  --color-canvas: #f4f3ef;
+  --color-ink: #1b1b1f;
+  --color-ink-2: #4a4d55;
+  --color-ink-3: #7b7f88;
+  --color-line: #d9d8d2;
+  --color-line-soft: #e8e7e2;
+  --color-hover: #f7f7f4;
+  --color-danger: #c5221f;
+  --color-danger-bg: #fce8e6;
+  --color-warn-bg: #fff4d6;
+  --color-warn-ink: #6b4f00;
+  --color-ok: #1e8e3e;
+  --color-ok-bg: #e6f4ea;
+  --color-ok-ink: #137333;
+  --color-rer-yellow: #ffcd00;
+
+  --shadow-card: 0 1px 2px rgb(0 0 0 / 0.08), 0 1px 4px rgb(0 0 0 / 0.05);
+  --shadow-float: 0 8px 28px rgb(0 0 0 / 0.16);
+
+  --animate-rise: rise 0.18s ease-out;
+
+  @keyframes rise {
+    from {
+      transform: translateY(8px);
+      opacity: 0;
+    }
+    to {
+      transform: none;
+      opacity: 1;
+    }
+  }
+}
