@@ -40,3 +40,23 @@
     }
   }
 }
+
+@media (prefers-color-scheme: dark) {
+  .maplibregl-popup-content {
+    color: #f1f5f9;
+    background: #0f172a;
+    box-shadow: 0 8px 24px rgb(0 0 0 / 0.4);
+  }
+
+  .maplibregl-popup-tip {
+    border-color: #0f172a;
+  }
+
+  .maplibregl-popup-close-button {
+    color: #f1f5f9;
+  }
+
+  .maplibregl-popup-close-button:hover {
+    background-color: rgb(255 255 255 / 0.12);
+  }
+}
