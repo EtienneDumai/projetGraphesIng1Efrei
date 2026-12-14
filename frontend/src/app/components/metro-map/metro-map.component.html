@@ -1,0 +1,140 @@
+<div class="relative h-full min-h-[300px] w-full overflow-hidden bg-[#e7e6e1] dark:bg-slate-950">
+  <div
+    #mapElement
+    class="absolute inset-0 h-full w-full"
+    role="application"
+    aria-label="Carte des lignes et stations de transport"
+  ></div>
+
+  @if (mapError(); as error) {
+    <div class="absolute left-3 right-3 top-3 rounded-xl bg-white/90 p-3 text-sm text-danger shadow-card backdrop-blur-md dark:bg-slate-950/85 dark:text-red-300" role="alert">
+      {{ error }}
+    </div>
+  }
+
+  @if (dataLoading()) {
+    <div class="absolute left-3 top-3 rounded-lg bg-white/90 px-3 py-2 text-sm text-ink-2 shadow-card backdrop-blur-md dark:bg-slate-950/85 dark:text-slate-300" role="status">
+      Chargement des lignes et des stations…
+    </div>
+  }
+
+  @if (dataError(); as error) {
+    <div class="absolute left-3 right-3 top-3 rounded-xl bg-white/90 p-3 text-sm text-ink shadow-card backdrop-blur-md dark:bg-slate-950/85 dark:text-slate-100" role="alert">
+      <p>{{ error }}</p>
+      <button
+        class="mt-2 rounded-lg bg-brand px-3 py-1.5 font-semibold text-white hover:bg-brand-dark"
+        type="button"
+        (click)="retryNetwork()"
+      >
+        Réessayer
+      </button>
+    </div>
+  }
+
+  <div class="absolute right-3 top-24 flex flex-col gap-2" role="group" aria-label="Commandes de la carte">
+    <button
+      class="rounded-lg bg-white/90 px-3 py-2 text-sm font-semibold text-ink shadow-card backdrop-blur-md hover:bg-white disabled:cursor-not-allowed disabled:opacity-60 dark:bg-slate-950/85 dark:text-slate-100 dark:hover:bg-slate-900"
+      type="button"
+      [disabled]="!mapReady() || !supports3d()"
+      [attr.aria-pressed]="threeDimensional()"
+      (click)="toggle3d()"
+    >
+      {{ threeDimensional() ? 'Mode 2D' : 'Mode 3D' }}
+    </button>
+    <button
+      class="rounded-lg bg-white/90 px-3 py-2 text-sm font-semibold text-ink shadow-card backdrop-blur-md hover:bg-white dark:bg-slate-950/85 dark:text-slate-100 dark:hover:bg-slate-900"
+      type="button"
+      aria-label="Recentrer sur l'ensemble du réseau"
+      (click)="recenter()"
+    >
+      Recentrer
+    </button>
+    @if (mapReady() && !supports3d()) {
+      <p class="max-w-48 rounded-lg bg-white/90 p-2 text-xs text-ink-2 shadow-card backdrop-blur-md dark:bg-slate-950/85 dark:text-slate-300" role="status">
+        Le fond de carte ne fournit pas de bâtiments 3D ; le plan reste en 2D.
+      </p>
+    }
+  </div>
+
+  <section
+    class="absolute bottom-3 left-3 w-[min(22rem,calc(100%-1.5rem))] rounded-xl bg-white/90 p-3 shadow-card backdrop-blur-md dark:bg-slate-950/85"
+    aria-label="Animation de l’arbre couvrant de poids minimum"
+  >
+    @if (mst(); as result) {
+      <div class="flex items-center justify-between gap-2">
+        <div>
+          <strong class="text-sm text-ink dark:text-slate-100">ACPM · Kruskal</strong>
+          <p class="text-xs text-ink-2 dark:text-slate-300" aria-live="polite">
+            {{ mstProgress() }} / {{ edgeCount() }} arêtes
+          </p>
+          <p class="text-xs text-ink-2 dark:text-slate-300" aria-live="polite">
+            Poids ajouté : {{ formatWeight(completedWeight()) }} / {{ formatWeight(result.total_weight) }}
+          </p>
+        </div>
+        <button
+          class="rounded-lg border border-line px-2.5 py-1.5 text-xs font-medium text-ink dark:border-slate-600 dark:text-slate-100"
+          type="button"
+          aria-label="Modifier la vitesse de l'animation"
+          (click)="cycleSpeed()"
+        >
+          {{ speed() }} arête{{ speed() === 1 ? '' : 's' }}/s
+        </button>
+      </div>
+      <input
+        class="mt-2 w-full accent-brand"
+        type="range"
+        min="0"
+        [max]="edgeCount()"
+        [value]="mstProgress()"
+        [attr.aria-label]="'Progression de l’ACPM : ' + mstProgress() + ' arêtes sur ' + edgeCount()"
+        (input)="onSliderInput($event)"
+      />
+      <div class="mt-1 flex flex-wrap gap-2">
+        <button
+          class="rounded-lg bg-brand px-3 py-1.5 text-sm font-semibold text-white hover:bg-brand-dark"
+          type="button"
+          [attr.aria-pressed]="playing()"
+          (click)="togglePlayback()"
+        >
+          {{ playing() ? 'Pause' : mstProgress() === edgeCount() ? 'Rejouer' : 'Lire' }}
+        </button>
+        <button
+          class="rounded-lg border border-line px-3 py-1.5 text-sm font-medium text-ink disabled:opacity-50 dark:border-slate-600 dark:text-slate-100"
+          type="button"
+          [disabled]="mstProgress() >= edgeCount()"
+          (click)="nextEdge()"
+        >
+          Étape suivante
+        </button>
+        <button
+          class="rounded-lg border border-line px-3 py-1.5 text-sm font-medium text-ink dark:border-slate-600 dark:text-slate-100"
+          type="button"
+          (click)="resetMst()"
+        >
+          Réinitialiser
+        </button>
+        <button
+          class="rounded-lg border border-line px-3 py-1.5 text-sm font-medium text-ink dark:border-slate-600 dark:text-slate-100"
+          type="button"
+          (click)="exitMst()"
+        >
+          Quitter l’ACPM
+        </button>
+      </div>
+    } @else {
+      <strong class="text-sm text-ink dark:text-slate-100">Arbre couvrant de poids minimum</strong>
+      <p class="mt-0.5 text-xs text-ink-2 dark:text-slate-300">La carte lit l’ordre des arêtes renvoyé par l’API.</p>
+      @if (mstError(); as error) {
+        <p class="mt-2 text-xs text-danger" role="alert">{{ error }}</p>
+      }
+      <button
+        class="mt-2 rounded-lg bg-brand px-3 py-1.5 text-sm font-semibold text-white hover:bg-brand-dark disabled:opacity-60"
+        type="button"
+        [disabled]="mstLoading() || dataLoading() || !mapReady()"
+        (click)="loadMst()"
+      >
+        {{ mstLoading() ? 'Chargement…' : 'Charger l’ACPM' }}
+      </button>
+    }
+  </section>
+</div>
