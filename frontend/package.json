@@ -4,7 +4,9 @@
   "scripts": {
     "ng": "ng",
     "start": "ng serve",
+    "start:map": "ng serve --configuration=map-preview",
     "build": "ng build",
+    "build:map": "ng run frontend:map-preview",
     "watch": "ng build --watch --configuration development",
     "test": "ng test"
   },

@@ -97,6 +97,9 @@
             },
             "development": {
               "buildTarget": "frontend:build:development"
+            },
+            "map-preview": {
+              "buildTarget": "frontend:map-preview"
             }
           },
           "defaultConfiguration": "development",
@@ -106,6 +109,33 @@
         },
         "test": {
           "builder": "@angular/build:unit-test"
+        },
+        "map-preview": {
+          "builder": "@angular/build:application",
+          "options": {
+            "outputPath": "dist/map-preview",
+            "index": "src/index.html",
+            "browser": "src/map-preview.ts",
+            "tsConfig": "tsconfig.map-preview.json",
+            "assets": [
+              {
+                "glob": "**/*",
+                "input": "public"
+              },
+              {
+                "glob": "maplibre-gl-*.mjs",
+                "input": "node_modules/maplibre-gl/dist",
+                "output": "assets/maplibre-gl"
+              }
+            ],
+            "styles": [
+              "node_modules/maplibre-gl/dist/maplibre-gl.css",
+              "src/styles.css"
+            ],
+            "optimization": false,
+            "extractLicenses": false,
+            "sourceMap": true
+          }
         }
       }
     }
