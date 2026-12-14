@@ -13,7 +13,7 @@ Le sujet ([Solution_Factory_IT-main](./Solution_Factory_IT-main/README.md)) dema
 - **Connexité** du réseau et **arbre couvrant de poids minimum** (Kruskal).
 
 On est allés un peu plus loin :
-- une interface web avec un vrai plan (OpenLayers sur fond OpenStreetMap) ;
+- une interface web avec un vrai plan MapLibre sur fond OpenFreeMap ;
 - les prochains passages en temps réel (API PRIM d'IDFM) ;
 - une option qui montre Dijkstra en train d'explorer le graphe, station par station ;
 - les autres modes ferrés (RER, Transilien, tram, CDG VAL, Orlyval...) que l'on peut mélanger ou filtrer.
@@ -42,7 +42,7 @@ Chaque partie a sa propre documentation et sa propre procédure d'installation.
 
 ### Technologies
 
-- **Frontend** : Angular 21 (composants standalone, signals, nouvelle syntaxe `@if` / `@for`), OpenLayers 10 pour la carte, Tailwind CSS 4 pour tout le style.
+- **Frontend** : Angular 21 (composants standalone, signals, nouvelle syntaxe `@if` / `@for`), MapLibre GL JS pour la carte, Tailwind CSS 4 pour tout le style.
 - **Backend** : Python 3.12, FastAPI, Uvicorn. Les algorithmes (Dijkstra, tas binaire, dichotomie) sont codés à la main, sans bibliothèque de graphes.
 - **Données** : GTFS Île-de-France Mobilités, tracés du réseau ferré IDFM, fond de carte OpenStreetMap.
 - **Déploiement** : Docker et Docker Compose, nginx pour servir le front.
@@ -53,6 +53,7 @@ Chaque partie a sa propre documentation et sa propre procédure d'installation.
 - **Dijkstra V3** (`backend/metro/route_timed.py`) : un sommet par **quai**. On ne somme pas des poids, on garde l'heure d'arrivée sur chaque quai. Pour passer d'un quai au suivant, on cherche par dichotomie le prochain train après l'heure courante. Ça reste correct parce que partir plus tard ne fait jamais arriver plus tôt.
 - **Arriver avant** : le même Dijkstra à l'envers, en cherchant le départ le plus tard possible.
 - **Connexité** et **ACPM (Kruskal)** : affichés dans l'onglet Réseau. Le front attend les endpoints `/connectivity` et `/mst`, qui sont en cours d'écriture côté backend.
+- La carte anime uniquement les arêtes renvoyées par `/mst` ; elle ne recalcule pas l'ACPM. En attendant l'ajout de l'endpoint, le lecteur signale son indisponibilité.
 
 Le détail (pièges des données, tests, format des réponses) est dans le [README du backend](./backend/README.md#-algorithmes).
 
