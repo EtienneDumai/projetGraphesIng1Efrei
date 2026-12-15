@@ -1,0 +1,35 @@
+# Lancement complet : docker compose up --build
+#   front : http://localhost:4200
+#   API   : http://localhost:8000/docs
+# Pas de base de données : le backend lit les fichiers JSON générés dans backend/data/.
+services:
+  backend:
+    build: ./backend
+    container_name: metro-backend
+    environment:
+      TZ: Europe/Paris
+      # data/idf = métro + RER + Transilien + tram + navettes ; METRO_DATA_DIR=/app/data pour le métro seul
+      METRO_DATA_DIR: ${METRO_DATA_DIR:-/app/data/idf}
+      CORS_ORIGINS: http://localhost:4200
+    env_file:
+      - path: ./backend/.env
+        required: false
+    ports:
+      - "${BACKEND_PORT:-8000}:8000"
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://localhost:8000/meta')"]
+      interval: 10s
+      timeout: 5s
+      retries: 6
+      start_period: 20s
+    restart: unless-stopped
+
+  frontend:
+    build: ./frontend
+    container_name: metro-frontend
+    depends_on:
+      backend:
+        condition: service_healthy
+    ports:
+      - "${FRONTEND_PORT:-4200}:80"
+    restart: unless-stopped

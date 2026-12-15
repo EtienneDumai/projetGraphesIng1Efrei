@@ -1,0 +1,176 @@
+@let it = itinerary();
+
+<section class="rounded-[14px] bg-brand px-[18px] py-4 text-white" aria-labelledby="summary-title">
+  <h2 id="summary-title" class="sr-only">Résumé du trajet</h2>
+  <div class="flex items-baseline gap-2.5 tabular-nums">
+    <span class="text-[26px] font-extrabold tracking-tight">{{ hhmm(it.departure) }}</span>
+    <span class="text-xl opacity-70" aria-hidden="true">→</span>
+    <span class="text-[26px] font-extrabold tracking-tight">{{ hhmm(it.arrival) }}</span>
+    <span class="ml-auto rounded-full bg-white/15 px-2.5 py-1 text-[17px] font-bold">{{ duration(it.duration) }}</span>
+  </div>
+  <div class="my-3 flex flex-wrap items-center gap-1" aria-label="Lignes empruntées">
+    @for (r of rides(); track $index; let last = $last) {
+      <app-line-badge class="ring-2 ring-white" [line]="r.line" size="md" />
+      @if (!last) {
+        <span class="px-0.5 text-lg opacity-60" aria-hidden="true">›</span>
+      }
+    }
+  </div>
+  <dl class="m-0 grid grid-cols-2 gap-1.5 min-[421px]:grid-cols-4">
+    <div class="rounded-lg bg-white/10 px-2 py-1.5">
+      <dt class="text-[11px] opacity-75">Changements</dt>
+      <dd class="mt-0.5 text-sm font-bold tabular-nums">{{ it.transfers }}</dd>
+    </div>
+    <div class="rounded-lg bg-white/10 px-2 py-1.5">
+      <dt class="text-[11px] opacity-75">À bord</dt>
+      <dd class="mt-0.5 text-sm font-bold tabular-nums">{{ duration(it.in_vehicle) }}</dd>
+    </div>
+    @if (it.version === 3) {
+      <div class="rounded-lg bg-white/10 px-2 py-1.5">
+        <dt class="text-[11px] opacity-75">Attente</dt>
+        <dd class="mt-0.5 text-sm font-bold tabular-nums">{{ duration(it.waiting) }}</dd>
+      </div>
+      <div class="rounded-lg bg-white/10 px-2 py-1.5">
+        <dt class="text-[11px] opacity-75">Marche</dt>
+        <dd class="mt-0.5 text-sm font-bold tabular-nums">{{ it.walking ? duration(it.walking) : '—' }}</dd>
+      </div>
+    }
+  </dl>
+  <p class="mt-2.5 text-xs opacity-80">
+    @if (it.version === 3) {
+      Dijkstra V3 · horaires du {{ serviceDay() }}
+    } @else {
+      Dijkstra V2 · durées moyennes, correspondances à 0 s
+    }
+    · {{ it.mode === 'arrivee' ? 'arrivée avant ' + hhmm(it.requested) : 'départ ' + hhmm(it.requested) }}
+  </p>
+</section>
+
+@for (w of it.warnings; track $index) {
+  <p class="mt-2.5 rounded-[10px] bg-warn-bg px-3 py-2.5 text-[13px] text-warn-ink" role="note">⚠ {{ w }}</p>
+}
+
+<ol class="mt-4 list-none p-0" aria-label="Étapes du trajet">
+  @for (step of it.steps; track $index; let i = $index) {
+    @if (step.type === 'ride') {
+      <li
+        class="rounded-[10px] transition-colors hover:bg-hover"
+        (mouseenter)="hover(i)"
+        (mouseleave)="hover(null)"
+        (focusin)="hover(i)"
+        (focusout)="hover(null)"
+      >
+        @if (step.wait >= 30 && it.version === 3) {
+          <div class="grid grid-cols-[46px_26px_1fr]">
+            <span></span>
+            <span class="relative" aria-hidden="true">
+              <span class="absolute inset-y-0 left-1/2 -ml-0.5 border-l-4 border-dotted border-ink-3"></span>
+            </span>
+            <span class="p-1.5 text-xs text-ink-3">Attente {{ duration(step.wait) }}</span>
+          </div>
+        }
+        <div class="grid grid-cols-[46px_26px_1fr]">
+          <span class="self-center pr-1 text-right text-sm font-bold tabular-nums">{{ hhmm(step.departure) }}</span>
+          <span class="relative" aria-hidden="true">
+            <span class="absolute top-1/2 bottom-0 left-1/2 -ml-[3px] w-1.5" [style.background]="step.line.color"></span>
+            <span class="absolute top-1/2 left-1/2 -mt-[7px] -ml-[7px] size-3.5 rounded-full border-3 border-ink bg-white"></span>
+          </span>
+          <button
+            type="button"
+            class="cursor-pointer px-1.5 py-2 text-left text-[15px] font-bold text-ink hover:text-brand hover:underline"
+            (click)="focus(step.from.id)"
+          >
+            {{ step.from.name }}
+          </button>
+        </div>
+        <div class="grid grid-cols-[46px_26px_1fr]">
+          <span></span>
+          <span class="relative" aria-hidden="true">
+            <span class="absolute inset-y-0 left-1/2 -ml-[3px] w-1.5" [style.background]="step.line.color"></span>
+          </span>
+          <div class="px-1.5 pt-1 pb-2">
+            <div class="flex items-center gap-2.5">
+              <app-line-badge [line]="step.line" size="md" />
+              <span class="flex flex-col text-sm leading-tight font-semibold">
+                <small class="text-[11px] font-normal text-ink-3">Direction</small>
+                {{ step.direction }}
+              </span>
+            </div>
+            <button
+              type="button"
+              class="mt-1.5 cursor-pointer py-0.5 text-[13px] text-ink-2 hover:text-brand"
+              [attr.aria-expanded]="expanded().has(i)"
+              (click)="toggle(i)"
+            >
+              {{ step.num_stops }} arrêt{{ step.num_stops > 1 ? 's' : '' }} · {{ duration(step.duration) }}
+              <span class="inline-block transition-transform" [class.rotate-180]="expanded().has(i)" aria-hidden="true">▾</span>
+            </button>
+            @if (expanded().has(i)) {
+              <ul class="mt-1 list-none p-0">
+                @for (s of step.stops.slice(1, -1); track s.id) {
+                  <li class="flex gap-2 py-0.5 text-[13px]">
+                    <span class="min-w-[38px] text-ink-3 tabular-nums">{{ hhmm(s.time) }}</span>
+                    <button type="button" class="cursor-pointer text-left text-ink hover:text-brand hover:underline" (click)="focus(s.id)">
+                      {{ s.name }}
+                    </button>
+                  </li>
+                } @empty {
+                  <li class="py-0.5 text-[13px] text-ink-3">Pas d’arrêt intermédiaire</li>
+                }
+              </ul>
+            }
+          </div>
+        </div>
+        <div class="grid grid-cols-[46px_26px_1fr]">
+          <span class="self-center pr-1 text-right text-sm font-bold tabular-nums">{{ hhmm(step.arrival) }}</span>
+          <span class="relative" aria-hidden="true">
+            <span class="absolute top-0 bottom-1/2 left-1/2 -ml-[3px] w-1.5" [style.background]="step.line.color"></span>
+            <span class="absolute top-1/2 left-1/2 -mt-[7px] -ml-[7px] size-3.5 rounded-full border-3 border-ink bg-white"></span>
+          </span>
+          <button
+            type="button"
+            class="cursor-pointer px-1.5 py-2 text-left text-[15px] font-bold text-ink hover:text-brand hover:underline"
+            (click)="focus(step.to.id)"
+          >
+            {{ step.to.name }}
+          </button>
+        </div>
+      </li>
+    } @else {
+      <li class="grid grid-cols-[46px_26px_1fr]">
+        <span></span>
+        <span class="relative" aria-hidden="true">
+          <span class="absolute inset-y-0 left-1/2 -ml-0.5 border-l-4 border-dotted border-ink-3"></span>
+        </span>
+        <div class="flex flex-wrap items-center gap-1.5 px-1.5 py-3 text-[13px] text-ink-2">
+          <span aria-hidden="true">🚶</span>
+          @if (step.station.id !== step.to_station.id) {
+            Rejoindre <strong>{{ step.to_station.name }}</strong> à pied
+          } @else {
+            Correspondance
+            @if (step.from_line) {
+              <app-line-badge [line]="step.from_line" size="sm" />
+            }
+            <span aria-hidden="true">→</span>
+            <app-line-badge [line]="step.to_line" size="sm" />
+          }
+          @if (step.walk) {
+            <span class="text-ink-3">· {{ duration(step.walk) }} de marche</span>
+          }
+        </div>
+      </li>
+    }
+  }
+  <li class="mt-2.5 flex items-center gap-3 rounded-xl bg-brand-soft px-3.5 py-3">
+    <span class="text-[22px]" aria-hidden="true">🏁</span>
+    <div class="flex flex-col">
+      <strong>Arrivée à {{ it.to.name }}</strong>
+      <span class="text-[13px] text-ink-3">à {{ hhmm(it.arrival) }}, après {{ duration(it.duration) }} de trajet</span>
+    </div>
+  </li>
+</ol>
+
+<details class="mt-3.5 text-[13px] text-ink-2">
+  <summary class="cursor-pointer font-semibold">Version texte (lecteur d’écran)</summary>
+  <p class="mt-1">{{ it.description }}</p>
+</details>
