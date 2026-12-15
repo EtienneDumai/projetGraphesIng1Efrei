@@ -167,15 +167,15 @@ export interface ApiErrorBody {
   message: string;
 }
 
-// --- Connexité et ACPM (endpoints /connectivity et /mst, partie de Lola) ---
+// --- Connexité et ACPM (endpoints /connectivity et /mst) ---
 
 export interface Connectivity {
   connected: boolean;
-  /** Composantes connexes : listes d'ids de stations. Peut être absent. */
+  /** Composantes connexes : listes d'ids de stations. */
   components: string[][];
   numComponents: number;
-  stationCount: number | null;
-  /** Ordre de visite du parcours (BFS/DFS), si fourni. */
+  stationCount: number;
+  /** Ordre de visite du parcours en largeur. */
   order: string[];
 }
 
@@ -184,6 +184,8 @@ export interface MstEdge {
   v: string;
   line: string | null;
   duration: number;
+  /** Tracé réel [lon, lat] de u à v. */
+  coordinates: [number, number][];
 }
 
 export interface Mst {

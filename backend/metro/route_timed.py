@@ -138,6 +138,19 @@ def to_paris(when):
     return when.astimezone(PARIS)
 
 
+def no_more_departures(net, service_day, src, dst, t_req):
+    # erreur "fin de service", avec l'heure du premier depart du lendemain si on la trouve
+    metro_only = net.modes == ["metro"]
+    tomorrow = net.timetable.day(service_day + timedelta(days=1))
+    first = tomorrow.first_departure_from(net.stations[src]["platforms"], after=3 * 3600)
+    msg = "%s de %s vers %s après %s : fin de service." % (
+        "Plus de métro" if metro_only else "Plus aucun départ",
+        net.stations[src]["name"], net.stations[dst]["name"], hhmm(t_req))
+    if first is not None:
+        msg += " %s le lendemain vers %s." % ("Premier métro" if metro_only else "Premier départ", hhmm(first))
+    return RouteError("no_service", msg)
+
+
 def plan_timed(net, origin, destination, when, mode="depart", trace=False, modes=None):
     if mode not in ("depart", "arrivee"):
         raise RouteError("bad_mode", "mode doit valoir depart ou arrivee.", 422)
@@ -155,13 +168,8 @@ def plan_timed(net, origin, destination, when, mode="depart", trace=False, modes
     src_quays = net.stations[src]["platforms"]
     dst_quays = net.stations[dst]["platforms"]
     src_name = net.stations[src]["name"]
-    # avec d'autres modes que le metro, on ne parle plus de "metro" dans les messages
-    metro_only = net.modes == ["metro"]
-    plus_de = "Plus de métro" if metro_only else "Plus aucun départ"
-    premier = "Premier métro" if metro_only else "Premier départ"
-    aucun = "aucun métro" if metro_only else "aucun transport"
-    pas_de = "Pas de métro" if metro_only else "Pas de départ"
     dst_name = net.stations[dst]["name"]
+    metro_only = net.modes == ["metro"]  # sinon on ne parle pas de "metro" dans les messages
 
     if mode == "depart":
         # 1) on cherche la meilleure heure d'arrivee en partant a t_req
@@ -170,11 +178,7 @@ def plan_timed(net, origin, destination, when, mode="depart", trace=False, modes
             raise RouteError("no_route", "Aucun trajet de %s vers %s avec les modes de transport choisis."
                              % (src_name, dst_name))
         if target is None:
-            first = tt.day(service_day + timedelta(days=1)).first_departure_from(src_quays, after=3 * 3600)
-            msg = "%s de %s vers %s après %s : fin de service." % (plus_de, src_name, dst_name, hhmm(t_req))
-            if first is not None:
-                msg += " %s le lendemain vers %s." % (premier, hhmm(first))
-            raise RouteError("no_service", msg)
+            raise no_more_departures(net, service_day, src, dst, t_req)
         deadline = label[target][0]
     else:
         deadline = t_req
@@ -186,7 +190,7 @@ def plan_timed(net, origin, destination, when, mode="depart", trace=False, modes
     q, t_start = latest_departure(net, day, dst_quays, deadline, set(src_quays), modes=modes)
     if q is None:
         raise RouteError("no_service", "Impossible d'arriver à %s avant %s : %s ne permet ce trajet."
-                         % (dst_name, hhmm(t_req), aucun))
+                         % (dst_name, hhmm(t_req), "aucun métro" if metro_only else "aucun transport"))
 
     # 3) le vrai trajet : au plus tot en partant a t_start
     settled = [] if trace else None
@@ -196,6 +200,7 @@ def plan_timed(net, origin, destination, when, mode="depart", trace=False, modes
     t_ready = t_req if mode == "depart" else t_start
     first_dep = [h["dep"] for h in hops if h["kind"] == "ride"][0]
     if mode == "depart" and first_dep - t_req >= 30 * 60:
+        pas_de = "Pas de métro" if metro_only else "Pas de départ"
         warnings.append("%s avant %s à %s." % (pas_de, hhmm(first_dep), src_name))
 
     result = build_itinerary(net, hops, day=when.date(), t_ready=t_ready, version=3, mode=mode,

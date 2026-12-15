@@ -1,7 +1,5 @@
 # API du projet. Depuis backend/ : uvicorn app.main:app --reload
 # puis http://127.0.0.1:8000/docs pour tester
-#
-# TODO Lola : ajouter /connectivity et /mst ici
 import json
 import os
 from datetime import datetime
@@ -10,7 +8,9 @@ from fastapi import FastAPI, Query
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import JSONResponse
 
+from metro.connectivity import check_connectivity
 from metro.itinerary import RouteError
+from metro.mst import minimum_spanning_tree
 from metro.network import DATA_DIR, MetroNetwork, StationNotFound
 from metro.realtime import RealtimeService
 from metro.route_static import plan_static, static_adjacency
@@ -116,6 +116,16 @@ def get_route(
 @app.get("/realtime/{station}")
 def get_realtime(station: str):
     return realtime_service.next_departures(station)
+
+
+@app.get("/connectivity")
+def get_connectivity():
+    return check_connectivity(net, static_adj)
+
+
+@app.get("/mst")
+def get_mst():
+    return minimum_spanning_tree(net)
 
 
 @app.get("/meta")

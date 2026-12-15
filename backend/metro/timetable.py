@@ -180,11 +180,8 @@ class Timetable:
         for k in range(1, 8):
             other = self.feed_start + timedelta(days=k)
             if other.weekday() == d.weekday() and other <= self.feed_end:
-                warning = ("La date demandée (%s) est hors de la période du GTFS (%s au %s) : "
-                           "on utilise les horaires du %s (même jour de la semaine)."
-                           % (d, self.feed_start, self.feed_end, other))
-                return other, warning
-        return d, "Date hors de la période du GTFS."
+                return other, "Pas d'horaires à cette date : ceux du %s sont utilisés." % other.strftime("%d/%m/%Y")
+        return d, "Pas d'horaires à cette date."
 
     def day(self, d):
         # construire une journee prend 0.1 s, on garde les 4 dernieres en cache

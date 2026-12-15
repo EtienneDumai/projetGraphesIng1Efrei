@@ -12,7 +12,7 @@ Endpoints utilisés :
 - `GET /stations`, `GET /lines`, `GET /meta` : chargés une seule fois au démarrage (`services/metro-data`).
 - `GET /route` : recherche d'itinéraire, avec `version`, `depart` / `arrivee`, `modes` et `trace` (`services/itinerary-store`).
 - `GET /realtime/{station}` : prochains passages, rappelé toutes les 30 s (`pages/realtime`).
-- `GET /connectivity`, `GET /mst` : connexité et ACPM. Ces endpoints ne sont pas encore présents côté backend ; la carte indique clairement l'indisponibilité de `/mst`.
+- `GET /connectivity`, `GET /mst` : connexité et ACPM (`services/network-store`).
 
 ## ✨ Ce qui a été fait
 
@@ -23,7 +23,7 @@ La carte (`components/metro-map`) utilise **MapLibre GL JS** avec le fond vector
 - Le fond suit la préférence clair/sombre du système : Positron en clair et Dark en sombre. Un changement de préférence met à jour le fond et réapplique les couches déjà en mémoire. Les panneaux utilisent un fond translucide avec flou. La coque et les pages restent hors de cette partie.
 - Le service partagé `MapState` expose `setRoute` et `clearRoute`. Il garde les coordonnées des tronçons séparément pour ne pas dessiner de ligne droite à travers une correspondance à pied.
 - Le bouton 3D incline la carte à environ 45° et extrude les bâtiments OpenStreetMap à partir du zoom 15. Si la couche de bâtiments n'est pas disponible, la carte reste utilisable en 2D. Le fond de carte public nécessite une connexion internet et ne demande pas de clé.
-- Le lecteur ACPM anime les arêtes fournies par `/mst` sans recalculer Kruskal dans le navigateur. Pendant la lecture, les lignes et stations de base sont grisées, l'itinéraire reste visible et le panneau indique les arêtes ajoutées ainsi que leur poids cumulé face au poids total. « Réinitialiser » remet la progression à zéro ; « Quitter l'ACPM » arrête l'animation, efface sa couche et restaure les couleurs du réseau. L'endpoint `/mst` est absent de l'API actuelle, donc l'interface affiche son indisponibilité. Une arête sans coordonnées est affichée par un segment droit approximatif ; le contrat cible avec Lola doit renvoyer `coordinates` calculées avec `segment_coords`.
+- Le lecteur ACPM anime les arêtes fournies par `/mst` sans recalculer Kruskal dans le navigateur. Pendant la lecture, les lignes et stations de base sont grisées, l'itinéraire reste visible et le panneau indique les arêtes ajoutées ainsi que leur poids cumulé face au poids total. « Réinitialiser » remet la progression à zéro ; « Quitter l'ACPM » arrête l'animation, efface sa couche et restaure les couleurs du réseau. Chaque arête de `/mst` contient ses `coordinates`, calculées avec `segment_coords`.
 
 ### 🧭 La recherche d'itinéraire
 

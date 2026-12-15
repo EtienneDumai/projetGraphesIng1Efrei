@@ -52,8 +52,8 @@ Chaque partie a sa propre documentation et sa propre procédure d'installation.
 - **Dijkstra V2** (`backend/metro/route_static.py`) : un sommet par station, poids = durée médiane entre deux stations + 10 s d'arrêt. Les correspondances sont gratuites, comme le demande le sujet. À durée égale, on préfère le chemin avec le moins de changements.
 - **Dijkstra V3** (`backend/metro/route_timed.py`) : un sommet par **quai**. On ne somme pas des poids, on garde l'heure d'arrivée sur chaque quai. Pour passer d'un quai au suivant, on cherche par dichotomie le prochain train après l'heure courante. Ça reste correct parce que partir plus tard ne fait jamais arriver plus tôt.
 - **Arriver avant** : le même Dijkstra à l'envers, en cherchant le départ le plus tard possible.
-- **Connexité** et **ACPM (Kruskal)** : affichés dans l'onglet Réseau. Le front attend les endpoints `/connectivity` et `/mst`, qui sont en cours d'écriture côté backend.
-- La carte anime uniquement les arêtes renvoyées par `/mst` ; elle ne recalcule pas l'ACPM. En attendant l'ajout de l'endpoint, le lecteur signale son indisponibilité.
+- **Connexité** (`backend/metro/connectivity.py`) : parcours en largeur sur le graphe non orienté, et test de forte connexité sur le graphe orienté (la 10 et la 7bis ont des tronçons à sens unique).
+- **ACPM** (`backend/metro/mst.py`) : Kruskal avec Union-Find. La carte anime les arêtes dans l'ordre renvoyé par `/mst` ; elle ne recalcule pas l'arbre.
 
 Le détail (pièges des données, tests, format des réponses) est dans le [README du backend](./backend/README.md#-algorithmes).
 

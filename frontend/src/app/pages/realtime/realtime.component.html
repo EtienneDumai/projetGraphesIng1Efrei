@@ -21,7 +21,7 @@
           <span class="rounded-full bg-canvas px-2.5 py-1 text-xs font-semibold whitespace-nowrap text-ink-2">Horaires théoriques</span>
         }
       </header>
-      @if (b.message) {
+      @if (b.message && b.source === 'realtime') {
         <p class="mt-2 text-xs text-ink-3">{{ b.message }}</p>
       }
 
@@ -52,7 +52,7 @@
       </ul>
 
       <footer class="mt-3 flex items-center justify-between gap-2 text-xs text-ink-3">
-        <span>Mis à jour à {{ hhmm(b.fetched_at) }} · actualisation auto toutes les 30 s</span>
+        <span>Mis à jour à {{ hhmm(b.fetched_at) }}</span>
         <button type="button" class="cursor-pointer font-semibold text-brand hover:underline" (click)="refresh()">Actualiser</button>
       </footer>
     </section>
@@ -60,10 +60,6 @@
     <div class="flex items-center gap-2.5 rounded-2xl bg-white p-[18px] text-ink-2 shadow-card">
       <span class="size-4 animate-spin rounded-full border-[2.5px] border-line border-t-brand" aria-hidden="true"></span>
       Chargement…
-    </div>
-  } @else if (!station()) {
-    <div class="rounded-2xl bg-white p-[18px] shadow-card">
-      <p class="text-center text-sm text-ink-3">Choisissez une station, ou cliquez sur le plan puis « Prochains passages ».</p>
     </div>
   }
 </div>

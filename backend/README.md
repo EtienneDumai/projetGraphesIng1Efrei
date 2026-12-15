@@ -1,6 +1,6 @@
 # Backend (données + algos + API)
 
-API FastAPI du projet : chargement du réseau, Dijkstra V2 et V3, temps réel, et scripts de préparation des données GTFS. Retour au [README principal](../README.md).
+API FastAPI du projet : chargement du réseau, Dijkstra V2 et V3, connexité, ACPM, temps réel, et scripts de préparation des données GTFS. Retour au [README principal](../README.md).
 
 ## 💻 Installation
 
@@ -69,7 +69,7 @@ Ce qu'il y a dans `data/` :
 - `timetable.json.gz` : tous les horaires du métro, compressés
 - `edges_geometry.json` et `lines.geojson` : les vrais tracés pour la carte
 
-Pour Lola : `MetroNetwork().undirected_edges()` renvoie le graphe non orienté pour la connexité et Kruskal.
+`MetroNetwork().undirected_edges()` renvoie le graphe non orienté utilisé pour la connexité et Kruskal. Si les deux sens n'ont pas la même durée, on garde la plus petite. En multimodal, les marches entre stations y sont aussi (avec `line` à `null`).
 
 ## 🔌 API
 
@@ -83,7 +83,8 @@ Pour Lola : `MetroNetwork().undirected_edges()` renvoie le graphe non orienté p
   - `trace=true` pour recevoir aussi `trace` : l'ordre dans lequel Dijkstra fixe les stations, `{algorithm, nodes, settled: [{id, from, line, cost}]}`. Le front s'en sert pour animer l'algorithme. En V3 l'algo travaille sur les quais : on garde le premier quai atteint de chaque station
 - `GET /realtime/{station}` : prochains passages
 - `GET /meta` : période couverte par le GTFS
-- `/connectivity` et `/mst` : à ajouter (Lola)
+- `GET /connectivity` : `{algorithm, connected, strongly_connected, stations, num_components, components, order}`. `components` contient les ids des stations, la plus grande composante en premier ; `order` est l'ordre de visite du parcours
+- `GET /mst` : `{algorithm, stations, spanning, total_weight, edges: [{u, v, line, duration, coordinates}]}`. Les arêtes sont dans l'ordre où Kruskal les choisit. `spanning` vaut `false` si le réseau n'est pas connexe (on renvoie alors une forêt)
 
 Exemple de réponse de `/route` (raccourci) :
 
@@ -135,6 +136,10 @@ Il y a un piège que je n'avais pas vu au début. Avec seulement le premier Dijk
 1. au plus tôt, pour trouver l'heure d'arrivée ;
 2. à rebours, pour trouver le départ le plus tard qui arrive à cette heure-là ;
 3. au plus tôt depuis ce départ, pour construire le trajet affiché.
+
+La connexité (`metro/connectivity.py`) est un parcours en largeur, en O(V + E). On répond à deux questions : le graphe non orienté est-il d'un seul morceau, et peut-on vraiment aller de partout à partout en respectant le sens des trains (forte connexité) ? Pour la deuxième, deux parcours depuis la même station suffisent : un dans le sens des arcs, un dans le graphe retourné.
+
+L'ACPM (`metro/mst.py`) est un Kruskal : on sort les arêtes du tas par durée croissante et un Union-Find refuse celles qui feraient un cycle. Il s'arrête dès qu'il a V - 1 arêtes. Les tests comparent son poids à celui d'un Prim.
 
 Le tas et la dichotomie sont codés à la main (`metro/heap.py`, `metro/timetable.py`). Pour vérifier la V3, `test_dijkstra_matches_connection_scan` la compare à un autre algorithme (Connection Scan) sur 25 trajets tirés au hasard. Les heures d'arrivée doivent être exactement les mêmes.
 

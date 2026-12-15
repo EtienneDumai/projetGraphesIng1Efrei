@@ -56,9 +56,6 @@
       Maintenant
     </button>
   </div>
-  @if (feed(); as f) {
-    <p class="mx-0.5 mt-1.5 text-xs text-ink-3">Horaires GTFS du {{ f.start }} au {{ f.end }}. En dehors, on reprend le même jour de la semaine.</p>
-  }
 
   <fieldset class="mt-4 grid min-w-0 grid-cols-2 gap-2">
     <legend class="mb-1.5 text-[13px] font-semibold text-ink-2">Algorithme</legend>
@@ -67,14 +64,14 @@
     >
       <input type="radio" name="version" class="sr-only" [checked]="store.version() === 3" (change)="setVersion(3)" />
       <strong class="text-sm text-brand">V3</strong>
-      <span class="text-xs text-ink-2">Horaires réels et correspondances</span>
+      <span class="text-xs text-ink-2">Avec horaires</span>
     </label>
     <label
       class="flex cursor-pointer flex-col gap-0.5 rounded-[10px] border-[1.5px] border-line px-3 py-2.5 has-checked:border-brand has-checked:bg-brand-soft has-focus-visible:outline-2 has-focus-visible:outline-brand"
     >
       <input type="radio" name="version" class="sr-only" [checked]="store.version() === 2" (change)="setVersion(2)" />
       <strong class="text-sm text-brand">V2</strong>
-      <span class="text-xs text-ink-2">Durées moyennes, sans attente</span>
+      <span class="text-xs text-ink-2">Sans horaires</span>
     </label>
   </fieldset>
 
@@ -96,10 +93,7 @@
       class="relative h-6 w-10 flex-none rounded-full bg-line transition-colors peer-checked:bg-brand after:absolute after:top-0.5 after:left-0.5 after:size-5 after:rounded-full after:bg-white after:shadow-card after:transition-transform peer-checked:after:translate-x-4"
       aria-hidden="true"
     ></span>
-    <span class="flex flex-col">
-      <span class="text-sm font-semibold text-ink">Montrer le traçage de l’algorithme</span>
-      <span class="text-xs text-ink-2">Dijkstra explore le graphe en direct sur la carte</span>
-    </span>
+    <span class="text-sm font-semibold text-ink">Afficher l’exploration</span>
   </label>
 
   <button
@@ -119,7 +113,7 @@
 <div aria-live="polite" class="flex flex-col gap-3.5">
   @if (store.error(); as e) {
     <div class="rounded-2xl bg-white p-[18px] shadow-card" role="alert">
-      <strong class="text-danger">{{ e.code === 'no_service' ? 'Pas de métro' : 'Oups' }}</strong>
+      <strong class="text-danger">{{ e.code === 'no_service' ? 'Pas de métro' : 'Erreur' }}</strong>
       <p class="mt-1">{{ e.message }}</p>
     </div>
   }
@@ -128,34 +122,29 @@
     <section class="rounded-2xl bg-white p-[18px] shadow-card" aria-label="Exploration de Dijkstra">
       <div class="flex items-center gap-2">
         <span class="size-2.5 animate-pulse rounded-full bg-amber-500" aria-hidden="true"></span>
-        <h3 class="flex-1 text-[15px] font-bold">Dijkstra explore le réseau…</h3>
+        <h3 class="flex-1 text-[15px] font-bold">Exploration en cours</h3>
         <button
           type="button"
           class="cursor-pointer rounded-lg bg-brand-soft px-3 py-1.5 text-[13px] font-semibold text-brand hover:bg-brand-soft-hover"
           (click)="store.skipTrace()"
         >
-          Passer ⏭
+          Passer
         </button>
       </div>
-      <p class="mt-1 text-xs text-ink-2">{{ store.trace()?.algorithm }}</p>
       <div class="mt-3 h-2 overflow-hidden rounded-full bg-canvas">
         <div class="h-full rounded-full bg-amber-500 transition-[width]" [style.width.%]="(100 * store.traceShown()) / store.traceTotal()"></div>
       </div>
       <div class="mt-2 flex justify-between gap-2 text-xs text-ink-2 tabular-nums">
-        <span>{{ store.traceShown() }} / {{ store.traceTotal() }} stations fixées</span>
+        <span>{{ store.traceShown() }} / {{ store.traceTotal() }} stations</span>
         @if (lastSettled(); as l) {
           <span class="truncate">{{ l.name }} · {{ duration(l.cost) }}</span>
         }
       </div>
-      <p class="mt-3 text-xs leading-snug text-ink-3">
-        À chaque étape, on sort du tas la station la plus proche du départ : sa distance est alors définitive.
-        L’exploration s’arrête dès que l’arrivée sort du tas.
-      </p>
     </section>
   } @else if (store.result(); as it) {
     @if (store.trace(); as t) {
       <div class="flex items-center gap-2 rounded-xl bg-amber-50 px-3.5 py-2.5 text-[13px] text-amber-900">
-        <span class="flex-1">Dijkstra a fixé <strong>{{ t.settled.length }}</strong> stations avant d’atteindre l’arrivée.</span>
+        <span class="flex-1"><strong>{{ t.settled.length }}</strong> stations explorées</span>
         <button type="button" class="cursor-pointer font-semibold underline hover:text-amber-700" (click)="store.playTrace()">
           Rejouer
         </button>
@@ -163,10 +152,6 @@
     }
     <div class="rounded-2xl bg-white p-[18px] shadow-card transition-opacity" [class.opacity-55]="store.loading()">
       <app-itinerary-result [itinerary]="it" />
-    </div>
-  } @else if (!store.error() && !store.loading()) {
-    <div class="rounded-2xl bg-white p-[18px] shadow-card">
-      <p class="text-center text-sm text-ink-3">Choisissez deux stations, ou cliquez sur une station du plan.</p>
     </div>
   }
 </div>
