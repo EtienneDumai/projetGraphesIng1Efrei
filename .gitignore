@@ -1,3 +1,6 @@
+# supports de cours locaux ; ne pas versionner ce dossier
+/cours/
+
 # Python
 __pycache__/
 *.py[cod]

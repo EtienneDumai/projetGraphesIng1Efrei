@@ -4,7 +4,9 @@
   "scripts": {
     "ng": "ng",
     "start": "ng serve",
+    "start:map": "ng serve --configuration=map-preview",
     "build": "ng build",
+    "build:map": "ng run frontend:map-preview",
     "watch": "ng build --watch --configuration development",
     "test": "ng test"
   },
@@ -29,7 +31,7 @@
     "@angular/forms": "^21.0.0",
     "@angular/platform-browser": "^21.0.0",
     "@angular/router": "^21.0.0",
-    "ol": "^10.11.0",
+    "maplibre-gl": "^6.22.0",
     "rxjs": "~7.8.0",
     "tslib": "^2.3.0"
   },

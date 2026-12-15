@@ -12,19 +12,18 @@ Endpoints utilisés :
 - `GET /stations`, `GET /lines`, `GET /meta` : chargés une seule fois au démarrage (`services/metro-data`).
 - `GET /route` : recherche d'itinéraire, avec `version`, `depart` / `arrivee`, `modes` et `trace` (`services/itinerary-store`).
 - `GET /realtime/{station}` : prochains passages, rappelé toutes les 30 s (`pages/realtime`).
-- `GET /connectivity`, `GET /mst` : connexité et ACPM (`services/network-store`). Ces deux endpoints sont en cours d'écriture côté backend ; en attendant, le front affiche un message clair au lieu d'une erreur.
+- `GET /connectivity`, `GET /mst` : connexité et ACPM. Ces endpoints ne sont pas encore présents côté backend ; la carte indique clairement l'indisponibilité de `/mst`.
 
 ## ✨ Ce qui a été fait
 
-### 🗺 Une carte OpenLayers
+### 🗺 La carte MapLibre
 
-La carte (`components/metro-map`) est passée de Leaflet à **OpenLayers 10**.
-- **Fond OpenStreetMap désaturé** (classes Tailwind `grayscale` sur la couche de tuiles) pour que les couleurs des lignes ressortent. Le fond CARTO utilisé avant demande maintenant une clé d'API.
-- **Cinq couches vectorielles**, de bas en haut : lignes, surcouche (trajet, exploration, ACPM), stations, arrêts mis en avant, pins A/B.
-- **Stations posées sur les lignes** : chaque station a un point sur le tracé de chacune de ses lignes (champ `positions` de `/stations`). Avant, elles étaient au centre de la zone d'arrêt, jusqu'à 500 m à côté des lignes (Montparnasse). Les correspondances sont reliées comme sur le plan RATP : un trait pour 2 lignes, une forme pleine à partir de 3.
-- **Taille des points selon le zoom**, épaisseur des lignes selon le mode (RER plus épais, tram plus fin). Les styles sont mis en cache pour rester fluides avec près de 1 000 stations.
-- **Infobulle** au survol (nom + pastilles des lignes), **fiche station** au clic (partir d'ici, aller ici, prochains passages), **halo** animé sur la station choisie.
-- **Contrôles en Tailwind** : zoom, recentrer sur tout le réseau, menu des modes affichés.
+La carte (`components/metro-map`) utilise **MapLibre GL JS** avec le fond vectoriel Positron d'OpenFreeMap.
+- Les lignes sont dessinées à partir des géométries GeoJSON de `/lines`. Seules les lignes du métro utilisent leur couleur officielle ; les autres modes restent gris. Chaque station est placée sur ses lignes à partir de `positions` dans `/stations` ; cliquer sur un point ouvre son nom et sa ligne.
+- Le fond suit la préférence clair/sombre du système : Positron en clair et Dark en sombre. Un changement de préférence met à jour le fond et réapplique les couches déjà en mémoire. Les panneaux utilisent un fond translucide avec flou. La coque et les pages restent hors de cette partie.
+- Le service partagé `MapState` expose `setRoute` et `clearRoute`. Il garde les coordonnées des tronçons séparément pour ne pas dessiner de ligne droite à travers une correspondance à pied.
+- Le bouton 3D incline la carte à environ 45° et extrude les bâtiments OpenStreetMap à partir du zoom 15. Si la couche de bâtiments n'est pas disponible, la carte reste utilisable en 2D. Le fond de carte public nécessite une connexion internet et ne demande pas de clé.
+- Le lecteur ACPM anime les arêtes fournies par `/mst` sans recalculer Kruskal dans le navigateur. Pendant la lecture, les lignes et stations de base sont grisées, l'itinéraire reste visible et le panneau indique les arêtes ajoutées ainsi que leur poids cumulé face au poids total. « Réinitialiser » remet la progression à zéro ; « Quitter l'ACPM » arrête l'animation, efface sa couche et restaure les couleurs du réseau. L'endpoint `/mst` est absent de l'API actuelle, donc l'interface affiche son indisponibilité. Une arête sans coordonnées est affichée par un segment droit approximatif ; le contrat cible avec Lola doit renvoyer `coordinates` calculées avec `segment_coords`.
 
 ### 🧭 La recherche d'itinéraire
 
@@ -97,7 +96,7 @@ src/
     ├── app.component.*        coquille : en-tête, onglets, panneau, carte
     ├── app.routes.ts          /itineraire, /passages/:id, /reseau
     ├── components/
-    │   ├── metro-map/         la carte OpenLayers
+    │   ├── metro-map/         la carte MapLibre
     │   ├── itinerary-result/  feuille de route d'un trajet
     │   ├── station-picker/    champ station avec suggestions
     │   ├── station-card/      fiche d'une station cliquée sur la carte
@@ -113,6 +112,7 @@ src/
     │   ├── itinerary-store/   formulaire, résultat, animation de Dijkstra
     │   ├── network-store/     connexité, ACPM et son animation
     │   └── map-state/         état partagé entre les pages et la carte
+    ├── models/map.models.ts   coordonnées et types de stations pour la carte
     ├── models/api.models.ts   types des réponses de l'API
     └── utils/                 heures et durées, couleurs, noms des modes
 ```
@@ -136,6 +136,11 @@ src/
     ng serve
     ```
 - Ouvrir http://localhost:4200. Les appels `/api/...` sont relayés vers http://localhost:8000 par `proxy.conf.json`.
+- Pour prévisualiser seulement la carte, sans les pages du shell Angular :
+    ```bash
+    npm run start:map
+    ```
+    Pour vérifier la compilation isolée : `npm run build:map`.
 - Vérifier que tout compile :
     ```bash
     ng build
