@@ -5,6 +5,7 @@ const MESSAGES: Record<string, string> = {
   same_station: 'Le départ et l’arrivée sont la même station.',
   no_route: 'Aucun trajet en métro trouvé.',
   no_service: 'Plus de métro à cette heure-là.',
+  not_accessible: 'Station non accessible en fauteuil roulant.',
   bad_request: 'Requête invalide.',
 };
 

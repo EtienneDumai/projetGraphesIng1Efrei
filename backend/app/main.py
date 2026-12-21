@@ -62,6 +62,7 @@ def get_stations():
         station = net.station_ref(sid)
         station["lines"] = [net.line_ref(r) for r in s["lines"]]
         station["wheelchair"] = s["wheelchair"]
+        station["accessible_lines"] = sorted(net.accessible_lines[sid])
         station["positions"] = net.line_positions(sid)
         result.append(station)
     return result
@@ -98,6 +99,8 @@ def get_route(
     version: int = Query(3, ge=2, le=3),
     trace: bool = Query(False, description="renvoie aussi l'ordre dans lequel Dijkstra visite les stations"),
     modes: str = Query(None, description="modes autorisés, ex : metro,rer (par défaut : tous)"),
+    accessible: bool = Query(False, description="trajet accessible en fauteuil roulant : départ, arrivée et "
+                                                "correspondances dans des stations accessibles"),
 ):
     try:
         allowed = net.parse_modes(modes)
@@ -109,8 +112,9 @@ def get_route(
     when = arrivee or depart or datetime.now()
     when = to_paris(when)
     if version == 2:
-        return plan_static(net, from_, to, when, mode, adj=static_adj, trace=trace, modes=allowed)
-    return plan_timed(net, from_, to, when, mode, trace=trace, modes=allowed)
+        return plan_static(net, from_, to, when, mode, adj=static_adj, trace=trace, modes=allowed,
+                           accessible=accessible)
+    return plan_timed(net, from_, to, when, mode, trace=trace, modes=allowed, accessible=accessible)
 
 
 @app.get("/realtime/{station}")

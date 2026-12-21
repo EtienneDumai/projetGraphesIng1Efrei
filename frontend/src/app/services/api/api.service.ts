@@ -50,6 +50,9 @@ export class Api {
     if (q.trace) {
       params = params.set('trace', 'true');
     }
+    if (q.accessible) {
+      params = params.set('accessible', 'true');
+    }
     if (q.when) {
       params = params.set(q.mode, q.when);
     }

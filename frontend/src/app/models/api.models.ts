@@ -32,6 +32,8 @@ export interface LinePosition {
 export interface Station extends StationRef {
   lines: LineRef[];
   wheelchair: WheelchairInfo;
+  /** Lignes dont le quai est accessible en fauteuil dans cette station (ids de lignes). */
+  accessible_lines: string[];
   positions: LinePosition[];
 }
 
@@ -139,6 +141,8 @@ export interface RouteQuery {
   trace: boolean;
   /** Modes autorisés ; absent = tous. */
   modes?: TransportMode[];
+  /** Trajet accessible en fauteuil : départ, arrivée et correspondances dans des stations accessibles. */
+  accessible?: boolean;
 }
 
 export interface NextPassage {

@@ -54,6 +54,14 @@ class MetroNetwork:
         self.timetable = Timetable(os.path.join(self.data_dir, "timetable.json.gz"))
         self.timetable.route_mode = {r: self.line_mode(r) for r in self.lines}
 
+        # accessibilite fauteuil, quai par quai (wheelchair_boarding du GTFS) : une station
+        # « non accessible » peut avoir un quai accessible, comme la 14 a Chatelet.
+        # accessible_lines[station] = lignes qu'on peut prendre (ou quitter) en fauteuil dans cette station
+        self.accessible_lines = {sid: set() for sid in self.stations}
+        for q, p in self.platforms.items():
+            if p.get("wheelchair") == 1 and p["station"] in self.accessible_lines:
+                self.accessible_lines[p["station"]].update(p.get("lines", []))
+
         self.by_name = {}
         for sid, s in self.stations.items():
             self.by_name[normalize_name(s["name"])] = sid
@@ -102,6 +110,18 @@ class MetroNetwork:
     def station_ref(self, sid, route_id=None):
         lon, lat = self.position(sid, route_id)
         return {"id": sid, "name": self.stations[sid]["name"], "lat": round(lat, 6), "lon": round(lon, 6)}
+
+    def platform_accessible(self, q):
+        # GTFS wheelchair_boarding : 1 = accessible en fauteuil, 0 = inconnu, 2 = non accessible.
+        # Inconnu compte comme non accessible : on ne promet pas un trajet qu'on ne sait pas faire.
+        return self.platforms[q].get("wheelchair") == 1
+
+    def is_accessible(self, sid, route_id=None):
+        # sans ligne : la station a-t-elle au moins un quai accessible ?
+        # avec une ligne : peut-on prendre ou quitter cette ligne en fauteuil dans cette station ?
+        if route_id is None:
+            return len(self.accessible_lines[sid]) > 0
+        return route_id in self.accessible_lines[sid]
 
     def line_mode(self, route_id):
         return self.lines[route_id].get("mode", "metro")

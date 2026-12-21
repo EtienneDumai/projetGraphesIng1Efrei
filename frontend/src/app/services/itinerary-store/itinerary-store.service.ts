@@ -28,6 +28,8 @@ export class ItineraryStore {
   readonly version = signal<AlgoVersion>(3);
   /** Option : montrer Dijkstra en train d'explorer le graphe avant d'afficher le trajet. */
   readonly showTrace = signal(false);
+  /** Option : trajet accessible en fauteuil roulant. */
+  readonly accessible = signal(false);
   /** Modes décochés pour la recherche (vide = tous les modes autorisés). */
   readonly excludedModes = signal<ReadonlySet<TransportMode>>(new Set());
 
@@ -84,6 +86,7 @@ export class ItineraryStore {
         version: this.version(),
         trace: this.showTrace(),
         modes: this.allowedModes(),
+        accessible: this.accessible(),
       })
       .subscribe({
         next: (it) => {

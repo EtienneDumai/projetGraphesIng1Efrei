@@ -12,10 +12,18 @@
 from datetime import timedelta
 
 from metro.heap import MinHeap
-from metro.itinerary import PARIS, RouteError, build_itinerary, hhmm
+from metro.itinerary import PARIS, RouteError, build_itinerary, check_accessible, hhmm, no_accessible_route
 
 
-def earliest_arrival(net, day, sources, t0, targets, trace=None, modes=None):
+def transfer_allowed(net, u, v, accessible):
+    # option fauteuil : une correspondance (changer de quai a pied) seulement entre deux quais accessibles.
+    # Rester dans le train ne pose pas de probleme, meme a un quai non accessible.
+    if not accessible:
+        return True
+    return net.platform_accessible(u) and net.platform_accessible(v)
+
+
+def earliest_arrival(net, day, sources, t0, targets, trace=None, modes=None, accessible=False):
     # label d'un quai = (heure d'arrivee, nb de trains pris, temps de marche)
     # c'est l'heure qu'on minimise, le reste sert juste en cas d'egalite.
     # renvoie (quai d'arrivee trouve ou None, labels, parents)
@@ -60,6 +68,8 @@ def earliest_arrival(net, day, sources, t0, targets, trace=None, modes=None):
 
         # correspondance a pied vers un autre quai
         for v, duration in net.transfers_out.get(u, []):
+            if not transfer_allowed(net, u, v, accessible):
+                continue
             new = (t + duration, nb_trains, walked + duration)
             if v not in visited and (v not in label or new < label[v]):
                 label[v] = new
@@ -70,7 +80,7 @@ def earliest_arrival(net, day, sources, t0, targets, trace=None, modes=None):
     return None, label, parent
 
 
-def latest_departure(net, day, targets, deadline, sources, modes=None):
+def latest_departure(net, day, targets, deadline, sources, modes=None, accessible=False):
     # Dijkstra a l'envers depuis l'arrivee. On veut le MAX de l'heure de depart, donc on
     # met -heure dans le tas min (pas envie de coder un tas max juste pour ca)
     latest = {}
@@ -101,6 +111,8 @@ def latest_departure(net, day, targets, deadline, sources, modes=None):
                 heap.push(-edge.deps[i], u)
 
         for u, duration in net.transfers_in.get(v, []):
+            if not transfer_allowed(net, u, v, accessible):
+                continue
             if u not in visited and (u not in latest or t - duration > latest[u]):
                 latest[u] = t - duration
                 heap.push(-(t - duration), u)
@@ -151,13 +163,15 @@ def no_more_departures(net, service_day, src, dst, t_req):
     return RouteError("no_service", msg)
 
 
-def plan_timed(net, origin, destination, when, mode="depart", trace=False, modes=None):
+def plan_timed(net, origin, destination, when, mode="depart", trace=False, modes=None, accessible=False):
     if mode not in ("depart", "arrivee"):
         raise RouteError("bad_mode", "mode doit valoir depart ou arrivee.", 422)
     src = net.resolve_station(origin)
     dst = net.resolve_station(destination)
     if src == dst:
         raise RouteError("same_station", "Le départ et l'arrivée sont la même station.", 422)
+    if accessible:
+        check_accessible(net, src, dst)
 
     when = to_paris(when)
     t_req = when.hour * 3600 + when.minute * 60 + when.second
@@ -167,13 +181,21 @@ def plan_timed(net, origin, destination, when, mode="depart", trace=False, modes
     day = tt.day(service_day)
     src_quays = net.stations[src]["platforms"]
     dst_quays = net.stations[dst]["platforms"]
+    if accessible:  # on ne monte et ne descend qu'a un quai accessible
+        src_quays = [q for q in src_quays if net.platform_accessible(q)]
+        dst_quays = [q for q in dst_quays if net.platform_accessible(q)]
     src_name = net.stations[src]["name"]
     dst_name = net.stations[dst]["name"]
     metro_only = net.modes == ["metro"]  # sinon on ne parle pas de "metro" dans les messages
 
     if mode == "depart":
         # 1) on cherche la meilleure heure d'arrivee en partant a t_req
-        target, label, _ = earliest_arrival(net, day, src_quays, t_req, set(dst_quays), modes=modes)
+        target, label, _ = earliest_arrival(net, day, src_quays, t_req, set(dst_quays), modes=modes,
+                                            accessible=accessible)
+        # pas de trajet accessible, alors qu'il y en a un sans l'option : c'est l'accessibilite qui bloque
+        if target is None and accessible and earliest_arrival(net, day, src_quays, t_req, set(dst_quays),
+                                                              modes=modes)[0] is not None:
+            raise no_accessible_route(net, src, dst)
         if target is None and modes:
             raise RouteError("no_route", "Aucun trajet de %s vers %s avec les modes de transport choisis."
                              % (src_name, dst_name))
@@ -187,14 +209,19 @@ def plan_timed(net, origin, destination, when, mode="depart", trace=False, modes
     # Sans cette etape, une recherche a 4h depuis Chatelet proposait de marcher jusqu'a
     # Hotel de Ville pour y attendre le premier train de la 11... qui passe a Chatelet juste avant.
     # Meme heure d'arrivee donc Dijkstra trouvait ca tres bien.
-    q, t_start = latest_departure(net, day, dst_quays, deadline, set(src_quays), modes=modes)
+    q, t_start = latest_departure(net, day, dst_quays, deadline, set(src_quays), modes=modes,
+                                  accessible=accessible)
+    if q is None and accessible and latest_departure(net, day, dst_quays, deadline, set(src_quays),
+                                                     modes=modes)[0] is not None:
+        raise no_accessible_route(net, src, dst)
     if q is None:
         raise RouteError("no_service", "Impossible d'arriver à %s avant %s : %s ne permet ce trajet."
                          % (dst_name, hhmm(t_req), "aucun métro" if metro_only else "aucun transport"))
 
     # 3) le vrai trajet : au plus tot en partant a t_start
     settled = [] if trace else None
-    target, label, parent = earliest_arrival(net, day, src_quays, t_start, set(dst_quays), settled, modes)
+    target, label, parent = earliest_arrival(net, day, src_quays, t_start, set(dst_quays), settled, modes,
+                                             accessible)
     hops = path_to_hops(net, target, label, parent)
 
     t_ready = t_req if mode == "depart" else t_start

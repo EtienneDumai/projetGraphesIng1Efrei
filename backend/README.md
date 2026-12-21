@@ -73,7 +73,7 @@ Ce qu'il y a dans `data/` :
 
 ## 🔌 API
 
-- `GET /stations` : liste des stations. Chaque station a aussi `positions` : `[{line, lon, lat}]`, sa position sur le tracé de chacune de ses lignes (pour que les points de la carte tombent pile sur les lignes)
+- `GET /stations` : liste des stations. `accessible_lines` donne les lignes dont le quai est accessible en fauteuil dans la station. Chaque station a aussi `positions` : `[{line, lon, lat}]`, sa position sur le tracé de chacune de ses lignes (pour que les points de la carte tombent pile sur les lignes)
 - `GET /lines` : les lignes en GeoJSON (MultiLineString + couleur + `mode`)
 - `GET /route?from=...&to=...&depart=2026-11-18T08:30` : itinéraire
   - `from` / `to` : id ou nom de station
@@ -81,10 +81,11 @@ Ce qu'il y a dans `data/` :
   - `version=2` pour le Dijkstra sans horaires (par défaut c'est la V3)
   - `modes=metro,rer` pour n'autoriser que certains modes (par défaut tous ceux des données). Les marches entre stations restent toujours permises
   - `trace=true` pour recevoir aussi `trace` : l'ordre dans lequel Dijkstra fixe les stations, `{algorithm, nodes, settled: [{id, from, line, cost}]}`. Le front s'en sert pour animer l'algorithme. En V3 l'algo travaille sur les quais : on garde le premier quai atteint de chaque station
+  - `accessible=true` pour un trajet en fauteuil roulant : on ne monte et ne descend qu'à un quai accessible (`wheelchair_boarding = 1` dans le GTFS, quai par quai), et les correspondances se font seulement entre quais accessibles. On peut traverser un quai non accessible sans descendre du train. L'accessibilité est lue quai par quai parce qu'une station marquée non accessible peut avoir un quai accessible (la 14 à Châtelet). En V2, un sommet devient un couple (station, ligne), sinon Dijkstra ne saurait pas si on peut descendre de la ligne sur laquelle on arrive. En V3 les sommets sont déjà des quais. 29 stations sur 321 ont au moins un quai accessible (surtout la ligne 14), donc beaucoup de recherches renvoient `no_route`
 - `GET /realtime/{station}` : prochains passages
 - `GET /meta` : période couverte par le GTFS
 - `GET /connectivity` : `{algorithm, connected, strongly_connected, stations, num_components, components, order}`. `components` contient les ids des stations, la plus grande composante en premier ; `order` est l'ordre de visite du parcours
-- `GET /mst` : `{algorithm, stations, spanning, total_weight, edges: [{u, v, line, duration, coordinates}]}`. Les arêtes sont dans l'ordre où Kruskal les choisit. `spanning` vaut `false` si le réseau n'est pas connexe (on renvoie alors une forêt)
+- `GET /mst` : `{algorithm, stations, spanning, total_weight, edges: [{u, v, line, duration, coordinates}], rejected: [{u, v, line, duration}]}`. Les arêtes sont dans l'ordre où Kruskal les choisit, `rejected` contient celles qu'il a refusées parce qu'elles fermaient un cycle. L'Union-Find fait l'union par taille et la compression de chemin. `spanning` vaut `false` si le réseau n'est pas connexe (on renvoie alors une forêt)
 
 Exemple de réponse de `/route` (raccourci) :
 
@@ -123,6 +124,7 @@ En cas d'erreur l'API renvoie `{"error": "...", "message": "..."}`, avec les cod
 - `no_route`
 - `no_service` (plus de métro)
 - `bad_request` (par exemple un mode inconnu dans `modes`)
+- `not_accessible` (avec `accessible=true`, quand le départ ou l'arrivée n'est pas accessible en fauteuil)
 
 ## 🧠 Algorithmes
 

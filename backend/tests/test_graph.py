@@ -70,6 +70,21 @@ def test_kruskal_order_and_weight():
     assert [(e["u"], e["v"]) for e in tree] == [("a", "b"), ("b", "c"), ("c", "d")]
 
 
+def test_union_find_compresses_paths():
+    sets = UnionFind("abcd")
+    # on fabrique a la main une chaine d -> c -> b -> a
+    sets.parent.update({"b": "a", "c": "b", "d": "c"})
+    assert sets.find("d") == "a"
+    assert all(sets.parent[x] == "a" for x in "bcd")  # tout le chemin pointe sur la racine
+
+
+def test_kruskal_returns_rejected_edges():
+    edges = [edge("c", "d", 9), edge("a", "c", 3), edge("a", "b", 1), edge("b", "c", 2)]
+    rejected = []
+    kruskal("abcd", edges, rejected)
+    assert [(e["u"], e["v"]) for e in rejected] == [("a", "c")]
+
+
 def test_kruskal_gives_a_forest_when_split():
     tree = kruskal("abcd", [edge("a", "b", 1), edge("c", "d", 2)])
     assert len(tree) == 2

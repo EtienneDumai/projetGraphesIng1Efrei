@@ -62,7 +62,7 @@
         (mouseenter)="active.set(i)"
       >
         <span class="min-w-0 flex-1 truncate text-sm">{{ s.name }}</span>
-        @if (s.wheelchair === 1) {
+        @if (s.accessible_lines.length) {
           <span class="text-[13px]" title="Station accessible en fauteuil roulant" aria-label="accessible">♿</span>
         }
         <span class="flex flex-wrap justify-end gap-0.5">

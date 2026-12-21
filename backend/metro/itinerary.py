@@ -19,6 +19,20 @@ class RouteError(Exception):
         return {"error": self.code, "message": self.message}
 
 
+def check_accessible(net, src, dst):
+    # option accessible : il faut au moins un quai accessible au depart et a l'arrivee
+    for sid, role in ((src, "de départ"), (dst, "d'arrivée")):
+        if not net.is_accessible(sid):
+            raise RouteError("not_accessible", "La station %s %s n'a aucun quai accessible en fauteuil roulant."
+                             % (role, net.stations[sid]["name"]), 422)
+
+
+def no_accessible_route(net, src, dst):
+    return RouteError("no_route", "Aucun trajet accessible en fauteuil entre %s et %s : les correspondances "
+                      "doivent se faire entre des quais accessibles." % (net.stations[src]["name"],
+                                                                          net.stations[dst]["name"]))
+
+
 def iso_at(day, seconds):
     dt = datetime.combine(day, time(0, 0), tzinfo=PARIS) + timedelta(seconds=int(seconds))
     return dt.isoformat(timespec="seconds")
