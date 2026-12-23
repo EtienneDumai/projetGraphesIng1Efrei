@@ -63,3 +63,17 @@ def test_route_errors(client):
 def test_realtime_fallback(client):
     r = client.get("/realtime/P:A")
     assert r.status_code == 200 and r.json()["source"] == "theoretical"
+
+
+def test_connectivity(client):
+    j = client.get("/connectivity").json()
+    assert j["connected"] is True and j["num_components"] == 1 and j["stations"] == 7
+    assert len(j["components"][0]) == 7
+
+
+def test_mst(client):
+    j = client.get("/mst").json()
+    assert len(j["edges"]) == 6
+    assert j["total_weight"] == sum(e["duration"] for e in j["edges"])
+    assert {"u", "v", "line", "duration"} <= j["edges"][0].keys()
+    assert all(len(e["coordinates"]) >= 2 for e in j["edges"])

@@ -32,6 +32,8 @@ export interface LinePosition {
 export interface Station extends StationRef {
   lines: LineRef[];
   wheelchair: WheelchairInfo;
+  /** Lignes dont le quai est accessible en fauteuil dans cette station (ids de lignes). */
+  accessible_lines: string[];
   positions: LinePosition[];
 }
 
@@ -139,6 +141,8 @@ export interface RouteQuery {
   trace: boolean;
   /** Modes autorisés ; absent = tous. */
   modes?: TransportMode[];
+  /** Trajet accessible en fauteuil : départ, arrivée et correspondances dans des stations accessibles. */
+  accessible?: boolean;
 }
 
 export interface NextPassage {
@@ -167,15 +171,15 @@ export interface ApiErrorBody {
   message: string;
 }
 
-// --- Connexité et ACPM (endpoints /connectivity et /mst, partie de Lola) ---
+// --- Connexité et ACPM (endpoints /connectivity et /mst) ---
 
 export interface Connectivity {
   connected: boolean;
-  /** Composantes connexes : listes d'ids de stations. Peut être absent. */
+  /** Composantes connexes : listes d'ids de stations. */
   components: string[][];
   numComponents: number;
-  stationCount: number | null;
-  /** Ordre de visite du parcours (BFS/DFS), si fourni. */
+  stationCount: number;
+  /** Ordre de visite du parcours en largeur. */
   order: string[];
 }
 
@@ -184,6 +188,8 @@ export interface MstEdge {
   v: string;
   line: string | null;
   duration: number;
+  /** Tracé réel [lon, lat] de u à v. */
+  coordinates: [number, number][];
 }
 
 export interface Mst {

@@ -49,7 +49,7 @@ export class NetworkStore {
       },
       error: (err) => {
         this.connectivity.set(null);
-        this.connectivityError.set(this.explain(err, '/connectivity'));
+        this.connectivityError.set(toFriendlyError(err));
         this.connectivityLoading.set(false);
       },
     });
@@ -72,7 +72,7 @@ export class NetworkStore {
       },
       error: (err) => {
         this.mst.set(null);
-        this.mstError.set(this.explain(err, '/mst'));
+        this.mstError.set(toFriendlyError(err));
         this.mstLoading.set(false);
       },
     });
@@ -120,30 +120,9 @@ export class NetworkStore {
 
   private restartTimer(): void {
     if (this.timer) clearInterval(this.timer);
-    // au-delà de 50 images/s on ajoute plusieurs arêtes par tick
-    const perSecond = this.speed();
-    const tick = Math.max(20, 1000 / perSecond);
-    const perTick = Math.max(1, Math.round((perSecond * tick) / 1000));
     this.timer = setInterval(() => {
-      const next = this.shown() + perTick;
-      if (next >= this.total()) {
-        this.shown.set(this.total());
-        this.pause();
-      } else {
-        this.shown.set(next);
-      }
-    }, tick);
-  }
-
-  private explain(err: unknown, endpoint: string): FriendlyError {
-    const e = toFriendlyError(err);
-    if (e.status === 404 && e.code === 'not_found') {
-      return {
-        ...e,
-        code: 'not_implemented',
-        message: `L’endpoint ${endpoint} n’est pas encore disponible dans le backend.`,
-      };
-    }
-    return e;
+      this.setShown(this.shown() + 1);
+      if (this.finished()) this.pause();
+    }, 1000 / this.speed());
   }
 }

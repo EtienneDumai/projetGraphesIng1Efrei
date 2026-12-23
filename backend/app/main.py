@@ -1,7 +1,5 @@
 # API du projet. Depuis backend/ : uvicorn app.main:app --reload
 # puis http://127.0.0.1:8000/docs pour tester
-#
-# TODO Lola : ajouter /connectivity et /mst ici
 import json
 import os
 from datetime import datetime
@@ -10,7 +8,9 @@ from fastapi import FastAPI, Query
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import JSONResponse
 
+from metro.connectivity import check_connectivity
 from metro.itinerary import RouteError
+from metro.mst import minimum_spanning_tree
 from metro.network import DATA_DIR, MetroNetwork, StationNotFound
 from metro.realtime import RealtimeService
 from metro.route_static import plan_static, static_adjacency
@@ -62,6 +62,7 @@ def get_stations():
         station = net.station_ref(sid)
         station["lines"] = [net.line_ref(r) for r in s["lines"]]
         station["wheelchair"] = s["wheelchair"]
+        station["accessible_lines"] = sorted(net.accessible_lines[sid])
         station["positions"] = net.line_positions(sid)
         result.append(station)
     return result
@@ -98,6 +99,8 @@ def get_route(
     version: int = Query(3, ge=2, le=3),
     trace: bool = Query(False, description="renvoie aussi l'ordre dans lequel Dijkstra visite les stations"),
     modes: str = Query(None, description="modes autorisés, ex : metro,rer (par défaut : tous)"),
+    accessible: bool = Query(False, description="trajet accessible en fauteuil roulant : départ, arrivée et "
+                                                "correspondances dans des stations accessibles"),
 ):
     try:
         allowed = net.parse_modes(modes)
@@ -109,13 +112,24 @@ def get_route(
     when = arrivee or depart or datetime.now()
     when = to_paris(when)
     if version == 2:
-        return plan_static(net, from_, to, when, mode, adj=static_adj, trace=trace, modes=allowed)
-    return plan_timed(net, from_, to, when, mode, trace=trace, modes=allowed)
+        return plan_static(net, from_, to, when, mode, adj=static_adj, trace=trace, modes=allowed,
+                           accessible=accessible)
+    return plan_timed(net, from_, to, when, mode, trace=trace, modes=allowed, accessible=accessible)
 
 
 @app.get("/realtime/{station}")
 def get_realtime(station: str):
     return realtime_service.next_departures(station)
+
+
+@app.get("/connectivity")
+def get_connectivity():
+    return check_connectivity(net, static_adj)
+
+
+@app.get("/mst")
+def get_mst():
+    return minimum_spanning_tree(net)
 
 
 @app.get("/meta")

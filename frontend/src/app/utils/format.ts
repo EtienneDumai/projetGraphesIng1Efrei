@@ -61,11 +61,6 @@ export function nowParisInput(): string {
   return `${get('year')}-${get('month')}-${get('day')}T${get('hour')}:${get('minute')}`;
 }
 
-/** "20261117" -> "2026-11-17" */
-export function gtfsDate(d: string): string {
-  return d.length === 8 ? `${d.slice(0, 4)}-${d.slice(4, 6)}-${d.slice(6, 8)}` : d;
-}
-
 /** Normalise pour la recherche : minuscules, sans accents ni ponctuation. */
 export function normalize(s: string): string {
   return s

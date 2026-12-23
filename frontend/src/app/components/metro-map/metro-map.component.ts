@@ -618,7 +618,7 @@ export class MetroMap {
       if (!a || !b) continue;
       added.push(
         new Feature({
-          geometry: new LineString([this.pos(a.id, e.line)!, this.pos(b.id, e.line)!]),
+          geometry: this.mstGeometry(e),
           kind: 'mst',
           color: (e.line && lines.get(e.line)?.color) || BRAND,
         }),
@@ -640,12 +640,16 @@ export class MetroMap {
       const pa = this.pos(a.id, last.line)!;
       const pb = this.pos(b.id, last.line)!;
       this.mstLast = [
-        new Feature({ geometry: new LineString([pa, pb]), kind: 'mst-edge' }),
+        new Feature({ geometry: this.mstGeometry(last), kind: 'mst-edge' }),
         new Feature({ geometry: new Point(pa), kind: 'mst-node' }),
         new Feature({ geometry: new Point(pb), kind: 'mst-node' }),
       ];
       this.highlightSource.addFeatures(this.mstLast);
     }
+  }
+
+  private mstGeometry(e: MstEdge): LineString {
+    return new LineString(e.coordinates.map((c) => fromLonLat(c)));
   }
 
   // ---------- connexité ----------
@@ -654,9 +658,11 @@ export class MetroMap {
     this.resetOverlay(0.35, true);
     // la plus grosse composante en vert, les autres en couleurs vives
     const colorOf = new Map<string, string>();
-    [...components]
-      .sort((x, y) => y.length - x.length)
-      .forEach((c, i) => c.forEach((id) => colorOf.set(id, COMPONENT_COLORS[i % COMPONENT_COLORS.length])));
+    const sorted = [...components].sort((x, y) => y.length - x.length);
+    sorted.forEach((component, i) => {
+      const color = COMPONENT_COLORS[i % COMPONENT_COLORS.length];
+      for (const id of component) colorOf.set(id, color);
+    });
     this.componentColor = colorOf;
     this.componentFallback = connected ? COMPONENT_COLORS[0] : GREY;
     this.stationMode = 'components';

@@ -15,10 +15,7 @@
       >
         M
       </span>
-      <div>
-        <h1 class="text-[21px] font-bold tracking-tight">Métro, Efrei, Dodo</h1>
-        <p class="mt-0.5 text-[13px] text-ink-3">Plus court chemin dans le métro parisien</p>
-      </div>
+      <h1 class="text-[21px] font-bold tracking-tight">Métro, Efrei, Dodo</h1>
     </header>
 
     <nav class="mx-4 flex gap-1 rounded-xl bg-line-soft p-1 md:mx-5" aria-label="Sections">
@@ -56,13 +53,6 @@
         <router-outlet />
       }
     </main>
-
-    <footer class="flex flex-col gap-0.5 border-t border-line-soft px-4 pt-2.5 pb-3.5 text-[11px] text-ink-3 md:px-5">
-      @if (source(); as s) {
-        <span>{{ s }}</span>
-      }
-      <span>Projet de graphes · Efrei ING1</span>
-    </footer>
   </aside>
 
   <section class="sticky top-0 h-[52dvh] min-w-0 md:static md:h-auto" aria-label="Carte">

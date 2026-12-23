@@ -8,6 +8,8 @@ __pycache__/
 .venv/
 venv/
 
+rapport/
+
 # Données brutes (GTFS IDFM ~ 940 Mo décompressé, tracés) : jamais dans le dépôt.
 # Seul le résultat compact de backend/data/ est versionné.
 backend/data/raw/

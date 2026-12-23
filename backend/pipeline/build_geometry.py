@@ -140,95 +140,133 @@ def load_data(data_dir, name):
         return json.load(f)
 
 
+def station_positions(platforms):
+    # position d'une station sur une ligne = moyenne de ses quais de cette ligne
+    # (plus precis que le centre de la station pour les grosses stations comme Chatelet)
+    quays = defaultdict(list)
+    for q in platforms.values():
+        for r in q["lines"]:
+            quays[(q["station"], r)].append((q["lon"], q["lat"]))
+
+    position = {}
+    for key, pts in quays.items():
+        lon = sum(p[0] for p in pts) / len(pts)
+        lat = sum(p[1] for p in pts) / len(pts)
+        position[key] = (lon, lat)
+    return position
+
+
+def build_line_graphs(lines, traces):
+    # un graphe de points par ligne, pour les lignes dont on a le trace
+    graphs = {}
+    for line in lines:
+        pieces = traces.get(line["id"])
+        if not pieces:
+            print("ligne", line["name"], ": pas de trace, segments droits")
+            continue
+        g = GeoGraph()
+        for coords in pieces:
+            g.add_line(coords)
+        nb = g.close_gaps()
+        graphs[line["id"]] = g
+        print("ligne", line["name"], ":", len(pieces), "morceaux,", nb, "raccords")
+    return graphs
+
+
+def snap(g, pos):
+    # point du trace le plus proche de la station, None s'il est trop loin
+    i, d = g.nearest(pos[0], pos[1])
+    if d > STATION_MAX:
+        return None
+    return i
+
+
+def real_path(g, a, b, pu, pv):
+    # coordonnees du trace entre les points a et b, None si on ne trouve pas
+    if a is None or b is None or a == b:
+        return None
+    straight = distance(pu[0], pu[1], pv[0], pv[1])
+    path = g.shortest_path(a, b, DETOUR_MAX * straight + 300)
+    if path is None:
+        return None
+    coords = []
+    for i in path:
+        # on n'exporte pas les points qu'on a ajoutes nous-memes, sauf les deux bouts
+        if not g.added[i] or i == a or i == b:
+            coords.append(list(g.points[i]))
+    return coords
+
+
+def lines_geojson(lines, edges, geometry):
+    features = []
+    for line in lines:
+        seen = set()
+        coordinates = []
+        for e in edges:
+            if e["line"] != line["id"]:
+                continue
+            # une seule fois par paire de stations, pas dans les deux sens
+            pair = tuple(sorted([e["from"], e["to"]]))
+            if pair in seen:
+                continue
+            seen.add(pair)
+            coordinates.append(geometry[e["from"] + "|" + e["to"] + "|" + line["id"]])
+        props = {"id": line["id"], "name": line["name"], "mode": line.get("mode", "metro"),
+                 "color": line["color"], "text_color": line["text_color"]}
+        features.append({"type": "Feature", "properties": props,
+                         "geometry": {"type": "MultiLineString", "coordinates": coordinates}})
+    return {"type": "FeatureCollection", "features": features}
+
+
 def build(data_dir, traces_path=None):
     lines = load_data(data_dir, "lines.json")
     stations = {s["id"]: s for s in load_data(data_dir, "stations.json")}
     platforms = load_data(data_dir, "platforms.json")
     edges = load_data(data_dir, "graph.json")["edges"]
-    traces = load_traces(traces_path) if traces_path else {}
 
-    # position d'une station sur une ligne = moyenne de ses quais de cette ligne
-    # (plus precis que le centre de la station pour les grosses stations comme Chatelet)
-    quay_pos = defaultdict(list)
-    for q in platforms.values():
-        for r in q["lines"]:
-            quay_pos[(q["station"], r)].append((q["lon"], q["lat"]))
-    position = {}
-    for key, pts in quay_pos.items():
-        position[key] = (sum(p[0] for p in pts) / len(pts), sum(p[1] for p in pts) / len(pts))
-
+    position = station_positions(platforms)
     graphs = {}
-    for line in lines:
-        if traces.get(line["id"]):
-            g = GeoGraph()
-            for coords in traces[line["id"]]:
-                g.add_line(coords)
-            nb = g.close_gaps()
-            graphs[line["id"]] = g
-            print("ligne", line["name"], ":", len(traces[line["id"]]), "morceaux,", nb, "raccords")
-        elif traces_path:
-            print("ligne", line["name"], ": pas de trace, segments droits")
+    if traces_path:
+        graphs = build_line_graphs(lines, load_traces(traces_path))
 
-    snapped = {}
-    result = {}
-    done = {}
+    snapped = {}   # (station, ligne) -> point du trace, pour ne pas le rechercher a chaque arete
+    geometry = {}  # "u|v|ligne" -> coordonnees
+    done = {}      # seulement les aretes qui ont un vrai trace
     nb_real = 0
     nb_straight = 0
     for e in edges:
         u, v, r = e["from"], e["to"], e["line"]
-        pu = position.get((u, r), (stations[u]["lon"], stations[u]["lat"]))
-        pv = position.get((v, r), (stations[v]["lon"], stations[v]["lat"]))
         key = u + "|" + v + "|" + r
 
         # si on a deja fait l'arete dans l'autre sens on la retourne
         if (v, u, r) in done:
-            result[key] = done[(v, u, r)][::-1]
+            geometry[key] = done[(v, u, r)][::-1]
             nb_real += 1
             continue
 
+        pu = position.get((u, r), (stations[u]["lon"], stations[u]["lat"]))
+        pv = position.get((v, r), (stations[v]["lon"], stations[v]["lat"]))
         coords = None
-        g = graphs.get(r)
-        if g:
-            for s, p in [(u, pu), (v, pv)]:
-                if (s, r) not in snapped:
-                    i, d = g.nearest(p[0], p[1])
-                    snapped[(s, r)] = i if d <= STATION_MAX else None
-            a, b = snapped[(u, r)], snapped[(v, r)]
-            if a is not None and b is not None and a != b:
-                straight = distance(pu[0], pu[1], pv[0], pv[1])
-                path = g.shortest_path(a, b, DETOUR_MAX * straight + 300)
-                if path:
-                    coords = []
-                    for k, i in enumerate(path):
-                        if not g.added[i] or k == 0 or k == len(path) - 1:
-                            coords.append(list(g.points[i]))
+        if r in graphs:
+            g = graphs[r]
+            if (u, r) not in snapped:
+                snapped[(u, r)] = snap(g, pu)
+            if (v, r) not in snapped:
+                snapped[(v, r)] = snap(g, pv)
+            coords = real_path(g, snapped[(u, r)], snapped[(v, r)], pu, pv)
 
         if coords:
             nb_real += 1
             done[(u, v, r)] = coords
         else:
-            coords = [[round(pu[0], 6), round(pu[1], 6)], [round(pv[0], 6), round(pv[1], 6)]]
             nb_straight += 1
-        result[key] = coords
-
-    features = []
-    for line in lines:
-        seen = set()
-        multi = []
-        for e in edges:
-            pair = tuple(sorted([e["from"], e["to"]]))
-            if e["line"] == line["id"] and pair not in seen:
-                seen.add(pair)
-                multi.append(result[e["from"] + "|" + e["to"] + "|" + line["id"]])
-        props = {"id": line["id"], "name": line["name"], "mode": line.get("mode", "metro"),
-                 "color": line["color"], "text_color": line["text_color"]}
-        features.append({"type": "Feature", "properties": props,
-                         "geometry": {"type": "MultiLineString", "coordinates": multi}})
+            coords = [[round(pu[0], 6), round(pu[1], 6)], [round(pv[0], 6), round(pv[1], 6)]]
+        geometry[key] = coords
 
     with open(os.path.join(data_dir, "edges_geometry.json"), "w", encoding="utf-8") as f:
-        json.dump(result, f, separators=(",", ":"))
+        json.dump(geometry, f, separators=(",", ":"))
     with open(os.path.join(data_dir, "lines.geojson"), "w", encoding="utf-8") as f:
-        json.dump({"type": "FeatureCollection", "features": features}, f, ensure_ascii=False, separators=(",", ":"))
+        json.dump(lines_geojson(lines, edges, geometry), f, ensure_ascii=False, separators=(",", ":"))
     print(nb_real, "aretes avec le vrai trace,", nb_straight, "en ligne droite")
     return {"edges": len(edges), "real": nb_real, "straight": nb_straight}
 

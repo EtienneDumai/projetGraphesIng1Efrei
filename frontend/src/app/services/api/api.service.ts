@@ -50,6 +50,9 @@ export class Api {
     if (q.trace) {
       params = params.set('trace', 'true');
     }
+    if (q.accessible) {
+      params = params.set('accessible', 'true');
+    }
     if (q.when) {
       params = params.set(q.mode, q.when);
     }
@@ -61,69 +64,40 @@ export class Api {
   }
 
   connectivity(): Observable<Connectivity> {
-    return this.http.get<unknown>(`${this.base}/connectivity`).pipe(map(normalizeConnectivity));
+    return this.http.get<ConnectivityResponse>(`${this.base}/connectivity`).pipe(
+      map((c) => ({
+        connected: c.connected,
+        components: c.components,
+        numComponents: c.num_components,
+        stationCount: c.stations,
+        order: c.order,
+      })),
+    );
   }
 
   mst(): Observable<Mst> {
-    return this.http.get<unknown>(`${this.base}/mst`).pipe(map(normalizeMst));
+    return this.http.get<MstResponse>(`${this.base}/mst`).pipe(
+      map((m) => ({
+        algorithm: m.algorithm,
+        edges: m.edges,
+        totalWeight: m.total_weight,
+      })),
+    );
   }
 }
 
-// /connectivity et /mst ne sont pas encore écrits côté backend : on accepte plusieurs
-// formes de réponse raisonnables pour ne pas dépendre d'un nom de champ précis.
+// Réponses du backend, avec ses noms de champs
 
-type Json = Record<string, unknown>;
-
-function asArray(x: unknown): unknown[] {
-  return Array.isArray(x) ? x : [];
+interface ConnectivityResponse {
+  connected: boolean;
+  components: string[][];
+  num_components: number;
+  stations: number;
+  order: string[];
 }
 
-function num(...xs: unknown[]): number | null {
-  for (const x of xs) {
-    if (typeof x === 'number' && Number.isFinite(x)) return x;
-  }
-  return null;
-}
-
-export function normalizeConnectivity(raw: unknown): Connectivity {
-  const r = (raw ?? {}) as Json;
-  const components = asArray(r['components'])
-    .filter(Array.isArray)
-    .map((c) => (c as unknown[]).map(String));
-  const numComponents =
-    num(r['num_components'], r['components_count'], r['nb_components'], r['components']) ??
-    (components.length || (r['connected'] ? 1 : 0));
-  const connected =
-    typeof r['connected'] === 'boolean'
-      ? r['connected']
-      : typeof r['is_connected'] === 'boolean'
-        ? r['is_connected']
-        : numComponents === 1;
-  return {
-    connected,
-    components,
-    numComponents,
-    stationCount: num(r['stations'], r['num_stations'], r['nb_stations'], r['total']),
-    order: asArray(r['order'] ?? r['visited'] ?? r['visit_order']).map(String),
-  };
-}
-
-export function normalizeMst(raw: unknown): Mst {
-  const r = (raw ?? {}) as Json;
-  const edges: MstEdge[] = asArray(r['edges'] ?? r['tree']).map((e) => {
-    const o = (e ?? {}) as Json;
-    return {
-      u: String(o['u'] ?? o['from'] ?? o['source'] ?? ''),
-      v: String(o['v'] ?? o['to'] ?? o['target'] ?? ''),
-      line: o['line'] != null ? String(o['line']) : null,
-      duration: num(o['duration'], o['weight'], o['w']) ?? 0,
-    };
-  });
-  return {
-    algorithm: typeof r['algorithm'] === 'string' ? r['algorithm'] : 'Kruskal',
-    edges,
-    totalWeight:
-      num(r['total_weight'], r['total'], r['weight']) ??
-      edges.reduce((sum, e) => sum + e.duration, 0),
-  };
+interface MstResponse {
+  algorithm: string;
+  edges: MstEdge[];
+  total_weight: number;
 }

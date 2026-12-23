@@ -15,13 +15,20 @@
       @for (l of s.lines; track l.id) {
         <app-line-badge [line]="l" size="md" />
       }
-      @switch (s.wheelchair) {
-        @case (1) {
-          <span class="ml-1.5 rounded-full bg-ok-bg px-2 py-0.5 text-xs text-ok-ink">♿ Accessible</span>
-        }
-        @case (2) {
-          <span class="ml-1.5 rounded-full bg-[#f1f3f4] px-2 py-0.5 text-xs text-ink-3">Non accessible en fauteuil</span>
-        }
+      @if (s.wheelchair === 1) {
+        <span class="ml-1.5 rounded-full bg-ok-bg px-2 py-0.5 text-xs text-ok-ink">♿ Accessible</span>
+      } @else if (s.accessible_lines.length) {
+        <!-- station pas entierement accessible, mais certains quais le sont (ex. la 14 a Chatelet) -->
+        <span class="ml-1.5 rounded-full bg-ok-bg px-2 py-0.5 text-xs text-ok-ink">
+          ♿ Quai accessible :
+          @for (l of s.lines; track l.id) {
+            @if (s.accessible_lines.includes(l.id)) {
+              ligne {{ l.name }}
+            }
+          }
+        </span>
+      } @else if (s.wheelchair === 2) {
+        <span class="ml-1.5 rounded-full bg-[#f1f3f4] px-2 py-0.5 text-xs text-ink-3">Non accessible en fauteuil</span>
       }
     </div>
     <div class="grid grid-cols-2 gap-2">
@@ -46,7 +53,7 @@
         class="col-span-2 inline-flex cursor-pointer items-center justify-center gap-1.5 rounded-[9px] bg-brand-soft px-2.5 py-[9px] text-[13px] font-semibold text-brand hover:bg-brand-soft-hover"
         (click)="showDepartures()"
       >
-        ⏱ Prochains passages
+        Prochains passages
       </button>
     </div>
   </article>

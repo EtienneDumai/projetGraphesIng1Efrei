@@ -54,6 +54,14 @@ class MetroNetwork:
         self.timetable = Timetable(os.path.join(self.data_dir, "timetable.json.gz"))
         self.timetable.route_mode = {r: self.line_mode(r) for r in self.lines}
 
+        # accessibilite fauteuil, quai par quai (wheelchair_boarding du GTFS) : une station
+        # « non accessible » peut avoir un quai accessible, comme la 14 a Chatelet.
+        # accessible_lines[station] = lignes qu'on peut prendre (ou quitter) en fauteuil dans cette station
+        self.accessible_lines = {sid: set() for sid in self.stations}
+        for q, p in self.platforms.items():
+            if p.get("wheelchair") == 1 and p["station"] in self.accessible_lines:
+                self.accessible_lines[p["station"]].update(p.get("lines", []))
+
         self.by_name = {}
         for sid, s in self.stations.items():
             self.by_name[normalize_name(s["name"])] = sid
@@ -103,6 +111,18 @@ class MetroNetwork:
         lon, lat = self.position(sid, route_id)
         return {"id": sid, "name": self.stations[sid]["name"], "lat": round(lat, 6), "lon": round(lon, 6)}
 
+    def platform_accessible(self, q):
+        # GTFS wheelchair_boarding : 1 = accessible en fauteuil, 0 = inconnu, 2 = non accessible.
+        # Inconnu compte comme non accessible : on ne promet pas un trajet qu'on ne sait pas faire.
+        return self.platforms[q].get("wheelchair") == 1
+
+    def is_accessible(self, sid, route_id=None):
+        # sans ligne : la station a-t-elle au moins un quai accessible ?
+        # avec une ligne : peut-on prendre ou quitter cette ligne en fauteuil dans cette station ?
+        if route_id is None:
+            return len(self.accessible_lines[sid]) > 0
+        return route_id in self.accessible_lines[sid]
+
     def line_mode(self, route_id):
         return self.lines[route_id].get("mode", "metro")
 
@@ -123,23 +143,38 @@ class MetroNetwork:
                 "text_color": l["text_color"]}
 
     def undirected_edges(self):
-        # pour Lola (connexite + Kruskal) : on oublie le sens, et si les deux sens n'ont pas
+        # pour la connexite et Kruskal : on oublie le sens, et si les deux sens n'ont pas
         # la meme duree on garde la plus petite
+        edges = list(self.edges)
+        if len(self.modes) > 1:
+            # avec plusieurs modes il faut aussi les marches, comme dans le Dijkstra V2.
+            # Sans elles le funiculaire de Montmartre n'est relie a rien
+            for w in self.walks:
+                edges.append({"from": w["from"], "to": w["to"], "line": "", "duration": w["duration"]})
+
         best = {}
-        for e in self.edges:
+        for e in edges:
             a, b = sorted([e["from"], e["to"]])
             key = (a, b, e["line"])
             if key not in best or e["duration"] < best[key]:
                 best[key] = e["duration"]
-        return [{"u": a, "v": b, "line": line, "duration": d} for (a, b, line), d in sorted(best.items())]
+
+        result = []
+        for key in sorted(best):
+            a, b, line = key
+            if line == "":
+                line = None  # une marche n'a pas de ligne
+            result.append({"u": a, "v": b, "line": line, "duration": best[key]})
+        return result
 
     def segment_coords(self, u, v, route_id):
-        # coordonnees [lon, lat] du trace, ligne droite si on ne l'a pas
-        coords = self.edge_geometry.get(u + "|" + v + "|" + route_id)
-        if coords:
-            return coords
-        coords = self.edge_geometry.get(v + "|" + u + "|" + route_id)
-        if coords:
-            return coords[::-1]
+        # coordonnees [lon, lat] du trace, ligne droite si on ne l'a pas (ou si route_id = None : marche)
+        if route_id:
+            coords = self.edge_geometry.get(u + "|" + v + "|" + route_id)
+            if coords:
+                return coords
+            coords = self.edge_geometry.get(v + "|" + u + "|" + route_id)
+            if coords:
+                return coords[::-1]
         a, b = self.stations[u], self.stations[v]
         return [[a["lon"], a["lat"]], [b["lon"], b["lat"]]]

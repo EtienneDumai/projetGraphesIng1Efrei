@@ -7,7 +7,7 @@ import { AlgoVersion, RouteMode } from '../../models/api.models';
 import { ItineraryStore } from '../../services/itinerary-store/itinerary-store.service';
 import { MapState } from '../../services/map-state/map-state.service';
 import { MetroData } from '../../services/metro-data/metro-data.service';
-import { duration, gtfsDate, longDate } from '../../utils/format';
+import { duration } from '../../utils/format';
 
 /** Recherche du plus court chemin entre deux stations (Dijkstra V2 / V3). */
 @Component({
@@ -34,12 +34,6 @@ export class Itinerary implements OnInit {
     const n = this.store.traceLast();
     if (!n) return null;
     return { name: this.data.station(n.id)?.name ?? n.id, cost: n.cost };
-  });
-
-  protected readonly feed = computed(() => {
-    const m = this.data.meta();
-    if (!m) return null;
-    return { start: longDate(gtfsDate(m.feed_start)), end: longDate(gtfsDate(m.feed_end)) };
   });
 
   ngOnInit(): void {
