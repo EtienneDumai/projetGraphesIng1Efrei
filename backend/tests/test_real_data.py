@@ -1,11 +1,18 @@
-# tests sur les vraies donnees de data/
-# le dernier compare notre Dijkstra avec un autre algo (Connection Scan) sur des trajets au hasard
+# tests sur les vraies donnees de data/ (et data/idf pour le dernier)
+# test_dijkstra_matches_connection_scan compare notre Dijkstra avec un autre algo (Connection Scan)
+# sur des trajets au hasard
 
 import random
+from datetime import datetime
+from pathlib import Path
 
 import pytest
 
-from metro.route_timed import earliest_arrival
+from metro.network import MetroNetwork
+from metro.route_static import plan_static
+from metro.route_timed import earliest_arrival, plan_timed
+
+BACKEND = Path(__file__).resolve().parents[1]
 
 
 def test_sixteen_metro_lines(real_net):
@@ -14,7 +21,7 @@ def test_sixteen_metro_lines(real_net):
 
 
 def test_every_station_has_an_edge(real_net):
-    # aucune station sans arete (risque des branches 7 et 13 dans le cahier des charges)
+    # aucune station sans arete (les branches de la 7 et de la 13 sont les plus a risque)
     touched = {e["from"] for e in real_net.edges} | {e["to"] for e in real_net.edges}
     orphans = [real_net.stations[s]["name"] for s in real_net.stations if s not in touched]
     assert orphans == []
@@ -77,3 +84,16 @@ def test_dijkstra_matches_connection_scan(real_net):
         target, label, _ = earliest_arrival(real_net, day, src, t0, dst)
         ours = label[target][0] if target else float("inf")
         assert ours == connection_scan(real_net, day, src, t0, dst), (a, b, t0)
+
+
+def test_walk_only_trip_in_multimodal_data():
+    # Chatelet -> Chatelet - Les Halles se fait a pied : pas de train dans le trajet
+    idf = BACKEND / "data" / "idf"
+    if not (idf / "graph.json").exists():
+        pytest.skip("pas de donnees multimodales dans data/idf")
+    net = MetroNetwork(idf)
+    for plan in (plan_timed, plan_static):
+        r = plan(net, "Châtelet", "Châtelet - Les Halles", datetime(2026, 12, 1, 10, 0))
+        assert r["steps"] and r["to"]["name"] == "Châtelet - Les Halles"
+        if not any(s["type"] == "ride" for s in r["steps"]):
+            assert r["walking"] == r["duration"] > 0 and r["transfers"] == 0

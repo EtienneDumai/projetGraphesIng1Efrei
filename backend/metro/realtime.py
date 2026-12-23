@@ -3,7 +3,7 @@
 # les reponses en cache et on compte les appels. Si ca ne marche pas pour une raison ou une
 # autre, on renvoie les horaires theoriques.
 #
-# TODO : pas encore teste avec un vrai jeton, le parsing est fait d'apres la doc
+# Le parsing suit la doc SIRI Lite de PRIM : il n'a pas pu etre essaye avec un vrai jeton.
 import json
 import os
 import time

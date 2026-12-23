@@ -81,8 +81,8 @@ def earliest_arrival(net, day, sources, t0, targets, trace=None, modes=None, acc
 
 
 def latest_departure(net, day, targets, deadline, sources, modes=None, accessible=False):
-    # Dijkstra a l'envers depuis l'arrivee. On veut le MAX de l'heure de depart, donc on
-    # met -heure dans le tas min (pas envie de coder un tas max juste pour ca)
+    # Dijkstra a l'envers depuis l'arrivee. On veut l'heure de depart la plus tardive, et notre
+    # tas sort le minimum : on y range donc -heure
     latest = {}
     visited = set()
     heap = MinHeap()
@@ -225,10 +225,10 @@ def plan_timed(net, origin, destination, when, mode="depart", trace=False, modes
     hops = path_to_hops(net, target, label, parent)
 
     t_ready = t_req if mode == "depart" else t_start
-    first_dep = [h["dep"] for h in hops if h["kind"] == "ride"][0]
-    if mode == "depart" and first_dep - t_req >= 30 * 60:
+    departures = [h["dep"] for h in hops if h["kind"] == "ride"]  # vide si le trajet se fait a pied
+    if mode == "depart" and departures and departures[0] - t_req >= 30 * 60:
         pas_de = "Pas de métro" if metro_only else "Pas de départ"
-        warnings.append("%s avant %s à %s." % (pas_de, hhmm(first_dep), src_name))
+        warnings.append("%s avant %s à %s." % (pas_de, hhmm(departures[0]), src_name))
 
     result = build_itinerary(net, hops, day=when.date(), t_ready=t_ready, version=3, mode=mode,
                              requested=when.isoformat(timespec="seconds"), service_date=service_day,

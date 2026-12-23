@@ -1,8 +1,0 @@
-{
-  "extends": "./tsconfig.app.json",
-  "compilerOptions": {
-    "outDir": "./out-tsc/map-preview"
-  },
-  "files": ["src/map-preview.ts"],
-  "include": []
-}

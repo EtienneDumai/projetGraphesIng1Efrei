@@ -86,7 +86,7 @@ export interface TransferStep {
   station: StationRef;
   to_station: StationRef;
   from_line: LineRef | null;
-  to_line: LineRef;
+  to_line: LineRef | null; // null quand le trajet finit à pied
   walk: number;
   wait: number;
 }
@@ -141,7 +141,7 @@ export interface RouteQuery {
   trace: boolean;
   /** Modes autorisés ; absent = tous. */
   modes?: TransportMode[];
-  /** Trajet accessible en fauteuil : départ, arrivée et correspondances dans des stations accessibles. */
+  /** Trajet en fauteuil : on ne monte, ne descend et ne change qu'à des quais accessibles. */
   accessible?: boolean;
 }
 

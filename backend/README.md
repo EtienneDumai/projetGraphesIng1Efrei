@@ -2,7 +2,7 @@
 
 API FastAPI du projet : chargement du réseau, Dijkstra V2 et V3, connexité, ACPM, temps réel, et scripts de préparation des données GTFS. Retour au [README principal](../README.md).
 
-## 💻 Installation
+## Installation
 
 ```bash
 cd backend
@@ -25,7 +25,7 @@ Lancer les tests :
 pytest
 ```
 
-## 🗂 Données
+## Données
 
 Les fichiers de `data/` sont déjà générés, donc pas besoin du GTFS pour lancer l'API.
 
@@ -58,7 +58,7 @@ Où trouver les fichiers :
 - GTFS IDFM : lien SharePoint du sujet (version du 02/03/2024) ou https://data.iledefrance-mobilites.fr/explore/dataset/offre-horaires-tc-gtfs-idfm/
 - Tracés : https://data.iledefrance-mobilites.fr/explore/dataset/traces-du-reseau-ferre-idf/ (export GeoJSON). Les 16 lignes y sont, 3bis et 7bis compris.
 
-Pour l'instant, les données viennent du GTFS IDFM actuel (valable du 17/11 au 16/12/2026), parce que le lien SharePoint du prof demande une connexion. Pour revenir à la version de 2024, il suffit de relancer les deux commandes avec son GTFS. Ça prend une dizaine de secondes.
+Pour l'instant, les données viennent du GTFS IDFM actuel (du 17/11 au 16/12/2026 pour `data/`, du 21/11 au 23/12/2026 pour `data/idf/`), parce que le lien SharePoint du prof demande une connexion. Pour revenir à la version de 2024, il suffit de relancer les deux commandes avec son GTFS. Ça prend une dizaine de secondes.
 
 Ce qu'il y a dans `data/` :
 - `stations.json` : les 321 stations (id, nom, position, lignes, quais, accessibilité)
@@ -71,7 +71,7 @@ Ce qu'il y a dans `data/` :
 
 `MetroNetwork().undirected_edges()` renvoie le graphe non orienté utilisé pour la connexité et Kruskal. Si les deux sens n'ont pas la même durée, on garde la plus petite. En multimodal, les marches entre stations y sont aussi (avec `line` à `null`).
 
-## 🔌 API
+## API
 
 - `GET /stations` : liste des stations. `accessible_lines` donne les lignes dont le quai est accessible en fauteuil dans la station. Chaque station a aussi `positions` : `[{line, lon, lat}]`, sa position sur le tracé de chacune de ses lignes (pour que les points de la carte tombent pile sur les lignes)
 - `GET /lines` : les lignes en GeoJSON (MultiLineString + couleur + `mode`)
@@ -126,7 +126,7 @@ En cas d'erreur l'API renvoie `{"error": "...", "message": "..."}`, avec les cod
 - `bad_request` (par exemple un mode inconnu dans `modes`)
 - `not_accessible` (avec `accessible=true`, quand le départ ou l'arrivée n'est pas accessible en fauteuil)
 
-## 🧠 Algorithmes
+## Algorithmes
 
 La V2 (`metro/route_static.py`) est un Dijkstra classique sur le graphe des stations, sans horaires, avec des correspondances à 0 s.
 
@@ -141,9 +141,9 @@ Il y a un piège que je n'avais pas vu au début. Avec seulement le premier Dijk
 
 La connexité (`metro/connectivity.py`) est un parcours en largeur, en O(V + E). On répond à deux questions : le graphe non orienté est-il d'un seul morceau, et peut-on vraiment aller de partout à partout en respectant le sens des trains (forte connexité) ? Pour la deuxième, deux parcours depuis la même station suffisent : un dans le sens des arcs, un dans le graphe retourné.
 
-L'ACPM (`metro/mst.py`) est un Kruskal : on sort les arêtes du tas par durée croissante et un Union-Find refuse celles qui feraient un cycle. Il s'arrête dès qu'il a V - 1 arêtes. Les tests comparent son poids à celui d'un Prim.
+L'ACPM (`metro/mst.py`) est un Kruskal : on sort les arêtes du tas par durée croissante et un Union-Find (union par taille, compression de chemin) refuse celles qui feraient un cycle. Il s'arrête dès qu'il a V - 1 arêtes. Les tests comparent son poids à celui d'un Prim.
 
-Le tas et la dichotomie sont codés à la main (`metro/heap.py`, `metro/timetable.py`). Pour vérifier la V3, `test_dijkstra_matches_connection_scan` la compare à un autre algorithme (Connection Scan) sur 25 trajets tirés au hasard. Les heures d'arrivée doivent être exactement les mêmes.
+Le sujet interdit les bibliothèques pour ces algorithmes : tout est dans `metro/`, y compris le tas (`metro/heap.py`) et la dichotomie sur les horaires (`metro/timetable.py`). Pour vérifier la V3, `test_dijkstra_matches_connection_scan` la compare à un autre algorithme (Connection Scan) sur 25 trajets tirés au hasard. Les heures d'arrivée doivent être exactement les mêmes.
 
 Ce qui m'a pris du temps dans les données :
 - les horaires au-delà de minuit : `25:06:00` veut dire 1h06 le lendemain, donc pour une recherche à 0h20 il faut aussi charger les trains de la veille ;
@@ -151,7 +151,7 @@ Ce qui m'a pris du temps dans les données :
 - les dates hors de la période du GTFS : on prend le même jour de la semaine dans la période couverte, et on le signale dans `warnings` ;
 - les branches des lignes 7 et 13 : elles sont vérifiées par un test (Maison Blanche et La Fourche).
 
-## ⏱ Temps réel
+## Temps réel
 
 Il faut un compte sur https://prim.iledefrance-mobilites.fr. Copier `.env.example` en `.env` et mettre le jeton dans `PRIM_API_KEY`.
 

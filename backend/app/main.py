@@ -99,8 +99,8 @@ def get_route(
     version: int = Query(3, ge=2, le=3),
     trace: bool = Query(False, description="renvoie aussi l'ordre dans lequel Dijkstra visite les stations"),
     modes: str = Query(None, description="modes autorisés, ex : metro,rer (par défaut : tous)"),
-    accessible: bool = Query(False, description="trajet accessible en fauteuil roulant : départ, arrivée et "
-                                                "correspondances dans des stations accessibles"),
+    accessible: bool = Query(False, description="trajet accessible en fauteuil roulant : on ne monte, ne "
+                                                "descend et ne change de quai qu'entre quais accessibles"),
 ):
     try:
         allowed = net.parse_modes(modes)
