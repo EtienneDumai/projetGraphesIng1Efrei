@@ -1,5 +1,0 @@
-J’ai ajouté une carte interactive avec MapLibre GL JS. Elle charge `/stations` et `/lines` et affiche les 321 stations et 16 lignes du jeu de données actuel, avec les géométries GeoJSON données. Le bouton 3D incline la caméra et extrude les bâtiments à partir du zoom 15.
-
-J’ai aussi préparé `MapState` pour transmettre séparément les tronçons d’un itinéraire et éviter les faux segments aux correspondances. Le panneau ACPM consomme les arêtes de `/mst` sans recalculer Kruskal : lecture, pause, pas à pas, vitesse, progression et poids cumulé. L’animation grise le réseau, puis restaure ses couleurs quand on la quitte.
-
-L’API `/mst` n’est pas encore présente dans le backend : l’animation ne peut pas être validée avec son vrai résultat. Aucun écran d’itinéraire ne transmet encore de trajet à `MapState`. L’ajout du RER est une tâche P2 partagée avec Yvan, dépendante des données multimodales.

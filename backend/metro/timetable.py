@@ -50,8 +50,8 @@ class EdgeSchedule:
         n = len(passages)
 
         # best_idx[i] = le passage qui arrive le plus tot parmi ceux qui partent apres deps[i].
-        # En theorie c'est toujours i puisque deux metros ne se doublent pas, mais je prefere
-        # ne pas compter dessus
+        # Pour le metro c'est toujours i (aucun train n'en double un autre), mais pas pour le RER
+        # et le Transilien, ou un direct peut doubler un omnibus parti avant lui
         self.best_idx = [0] * n
         best = None
         for i in range(n - 1, -1, -1):

@@ -1,5 +1,4 @@
-# tas binaire min pour Dijkstra, fait a la main plutot qu'avec heapq
-# vu que le sujet veut qu'on code les algos nous-memes.
+# tas binaire min, utilise par Dijkstra (V2 et V3) et par Kruskal.
 #
 # on stocke (priorite, compteur, valeur). Le compteur c'est pour quand deux priorites
 # sont egales : sans lui python essaie de comparer les valeurs et plante.

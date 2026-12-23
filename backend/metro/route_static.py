@@ -172,6 +172,6 @@ def plan_static(net, origin, destination, when, mode="depart", adj=None, trace=F
                              requested=when.isoformat(timespec="seconds"), service_date=when.date(),
                              warnings=[], from_station=src, to_station=dst)
     if trace:
-        result["trace"] = {"algorithm": "Dijkstra V2 : un nœud = une station, poids = durée moyenne",
+        result["trace"] = {"algorithm": "Dijkstra V2 : un nœud = une station, poids = durée médiane",
                            "nodes": "station", "settled": settled}
     return result

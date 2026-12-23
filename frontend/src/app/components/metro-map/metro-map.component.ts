@@ -526,12 +526,12 @@ export class MetroMap {
           );
         });
       } else if (step.station.id !== step.to_station.id) {
+        const a = fromLonLat([step.station.lon, step.station.lat]);
+        const b = fromLonLat([step.to_station.lon, step.to_station.lat]);
+        points.push(a, b); // pour cadrer aussi un trajet fait seulement à pied
         overlay.push(
           new Feature({
-            geometry: new LineString([
-              fromLonLat([step.station.lon, step.station.lat]),
-              fromLonLat([step.to_station.lon, step.to_station.lat]),
-            ]),
+            geometry: new LineString([a, b]),
             kind: 'walk',
             step: i,
           }),

@@ -150,8 +150,10 @@
             @if (step.from_line) {
               <app-line-badge [line]="step.from_line" size="sm" />
             }
-            <span aria-hidden="true">→</span>
-            <app-line-badge [line]="step.to_line" size="sm" />
+            @if (step.to_line) {
+              <span aria-hidden="true">→</span>
+              <app-line-badge [line]="step.to_line" size="sm" />
+            }
           }
           @if (step.walk) {
             <span class="text-ink-3">· {{ duration(step.walk) }} de marche</span>

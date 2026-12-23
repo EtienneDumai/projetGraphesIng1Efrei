@@ -137,9 +137,21 @@ def build_itinerary(net, hops, day, t_ready, version, mode, requested, service_d
         walk_from = None
         clock = group["hops"][-1]["arr"]
 
-    rides = [s for s in steps if s["type"] == "ride"]
-    if not rides:
+    if walk_from is not None:
+        # le trajet finit a pied, ou se fait entierement a pied (Chatelet -> Chatelet - Les Halles)
+        steps.append({
+            "type": "transfer",
+            "station": prev_ride["to"] if prev_ride else net.station_ref(walk_from),
+            "to_station": net.station_ref(to_station),
+            "from_line": prev_ride["line"] if prev_ride else None,
+            "to_line": None,
+            "walk": walk_time,
+            "wait": 0,
+        })
+    if not steps:
         raise RouteError("no_route", "Aucun trajet trouvé.")
+
+    rides = [s for s in steps if s["type"] == "ride"]
 
     t_arr = hops[-1]["arr"]
     result = {
@@ -153,7 +165,7 @@ def build_itinerary(net, hops, day, t_ready, version, mode, requested, service_d
         "departure": iso_at(day, t_ready),
         "arrival": iso_at(day, t_arr),
         "duration": t_arr - t_ready,
-        "transfers": len(rides) - 1,
+        "transfers": max(len(rides) - 1, 0),
         "waiting": sum(s["wait"] for s in rides),
         "walking": sum(s["walk"] for s in steps if s["type"] == "transfer"),
         "in_vehicle": sum(s["duration"] for s in rides),

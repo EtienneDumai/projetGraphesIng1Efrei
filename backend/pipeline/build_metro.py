@@ -155,7 +155,7 @@ def build_stations(gtfs, stop_times, trips):
         stations[sid]["lines"].update(quay_lines[quay])
         stations[sid]["platforms"].append(quay)
 
-    # accessibilite : 1 = oui, 2 = non, 0 = on sait pas
+    # wheelchair_boarding dans le GTFS : 1 = accessible, 2 = non accessible, 0 = pas renseigne
     # si la station ne dit rien on regarde ses quais
     for st in stations.values():
         if st["wheelchair"] == 0:
@@ -181,7 +181,9 @@ def build_stations(gtfs, stop_times, trips):
 
 def main_headsigns(counter):
     # on enleve les terminus rares, sinon la 7 affichait "direction La Courneuve / Place d'Italie"
-    # (5 trains sur 1000 qui s'arretent a Place d'Italie). Le seuil de 10 % est un peu au pif
+    # (5 trains sur 1000 qui s'arretent a Place d'Italie). On garde un terminus s'il a au moins 10 %
+    # des trains du terminus principal : les vraies branches (Villejuif / Ivry, Asnieres / Saint-Denis)
+    # sont bien au-dessus
     ranked = counter.most_common()
     return [h for h, c in ranked if c >= 0.1 * ranked[0][1]]
 

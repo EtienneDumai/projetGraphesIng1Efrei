@@ -72,7 +72,7 @@ def test_kruskal_order_and_weight():
 
 def test_union_find_compresses_paths():
     sets = UnionFind("abcd")
-    # on fabrique a la main une chaine d -> c -> b -> a
+    # petit graphe de test : une chaine d -> c -> b -> a
     sets.parent.update({"b": "a", "c": "b", "d": "c"})
     assert sets.find("d") == "a"
     assert all(sets.parent[x] == "a" for x in "bcd")  # tout le chemin pointe sur la racine
